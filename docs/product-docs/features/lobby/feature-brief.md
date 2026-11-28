@@ -22,7 +22,7 @@ Every game starts with one person pressing **Host a game** on the device that wi
 
 - Everyone enters a **display name**: the host on the host device, each contestant on their phone.
 - 1–20 characters, trimmed. Prefilled with the name that device used last time, so a returning player taps once.
-- The host's name is shown on phones as "Hosted by {name}", and in the TV's player list. When the host joins the game, the same name is their contestant name.
+- The host's name is shown in the TV's player list (its "Hosted by {name}" footer). Phones don't show it. When the host joins the game, the same name is their contestant name.
 - Two contestants with the same name: the later one is shown as "Name 2". Anyone can edit their own name until the game starts.
 - **The host can edit every name** in the lobby's player list, until Start: their own and each contestant's. The same 1–20 character and "Name 2" rules apply. The renamed player's phone shows the new name at once ("You're in, Dan"). Either side can edit again; the latest edit wins. A rename lasts for this room only: it doesn't change the name the player's device suggests next time.
 
@@ -78,7 +78,7 @@ The host sets how the game plays before Start. **Options** in the lobby opens a 
 | **Seasons** | A range of seasons, from 1 (1984) to 40 (2024), at least one season | All (1–40) |
 | **Difficulty** | **Any**, **Easy**, **Medium** or **Hard**. Any uses every category, as before; a level keeps to the categories the boards and the Final are built from ([clue catalog](../clue-catalog/feature-brief.md#difficulty)) | Any |
 | **Double Schmegettes** | On / Off. Off: Final Schmegettes follows the Single board | On |
-| **Default spoken clue value** | **Ask** or **Lowest left**. Lowest left: a spoken pick of just a category picks the lowest clue left in it ([gameplay](../gameplay/feature-brief.md#the-board-and-control)). Ask: the phone says "Didn't catch the amount." and the player says it again or taps. It was called **Quick picks** (On / Off) before; the saved setting and the `quickPicks` contract field keep that name (Lowest left is `true`) | Ask |
+| **Default spoken clue value** | **Ask** or **Lowest**. Lowest: a spoken pick of just a category picks the lowest clue left in it ([gameplay](../gameplay/feature-brief.md#the-board-and-control)). Ask: the phone says "Didn't catch the amount." and the player says it again or taps. It was called **Quick picks** (On / Off) before; the saved setting and the `quickPicks` contract field keep that name (Lowest is `true`) | Ask |
 
 - Only the host device sees and changes them, and only in the lobby. They lock at **Start**.
 - Nobody else sees them: neither the lobby on the TV nor the phones show the options.
@@ -88,7 +88,7 @@ The host sets how the game plays before Start. **Options** in the lobby opens a 
 - Difficulty changes only which categories reach the board. Values, Daily Doubles, timers and scoring are the same at every level. Together with a narrow Seasons range, a level can run out of fresh categories sooner; the board then takes fresh ones from the next level over before repeating any ([game history](../game-history/feature-brief.md#building-a-fresh-board)). The game always starts.
 - A room or device that saved its options before Difficulty existed plays Any.
 - With Double Schmegettes off, the game has one board with its 1 Daily Double, then Final.
-- **Default spoken clue value** changes only spoken picks that name a category without an amount. Taps, and spoken picks with an amount, work as always. It's Ask by default because a spoken pick has no confirmation: with Lowest left, an amount the microphone missed ("Opera for… 600" heard as "Opera") picks the lowest clue instead of asking again.
+- **Default spoken clue value** changes only spoken picks that name a category without an amount. Taps, and spoken picks with an amount, work as always. It's Ask by default because a spoken pick has no confirmation: with Lowest, an amount the microphone missed ("Opera for… 600" heard as "Opera") picks the lowest clue instead of asking again.
 
 ### Full screen on iPhone and iPad
 

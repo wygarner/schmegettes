@@ -21,8 +21,8 @@ Host a game ─▶ name ─▶ creating ─▶ lobby ──Start──▶ buildi
 
 ### Host a game (host device)
 
-1. Host presses **Host a game**.
-2. A modal asks "What's your name?", prefilled with the last name used, then **Create room**. The button shows a spinner and can't be pressed again.
+1. Host presses **Host a game** (on Home, under it: "Start a game for your friends to join"; **Not yet implemented**: `copy-tidy`, today "On the device you'll put on the TV").
+2. A modal asks "What's your name?" (no line under it), prefilled with the last name used, then **Create room**. The button shows a spinner and can't be pressed again.
 3. The room is created (target under 1 s) and the browser goes to `/host/K7RXM`.
 4. The lobby shows the code at once. The contestant list starts empty: "Waiting for players…"
 
@@ -106,8 +106,8 @@ Rules: [lobby feature brief](./feature-brief.md#game-options).
 │  Difficulty     ( Any | Easy | Medium | Hard )          │
 │  Double         [■■ On ]  Two boards, then Final        │
 │  Schmegettes                                            │
-│  Default spoken ( Ask | Lowest left )                   │
-│  clue value     When a player says just the category    │
+│  Default spoken ( Ask | Lowest )                        │
+│  clue value                                             │
 │                                             [ Done ]    │
 └─────────────────────────────────────────────────────────┘
 ```
@@ -115,7 +115,7 @@ Rules: [lobby feature brief](./feature-brief.md#game-options).
 - **Seasons:** a two-handle range slider, ticks per season, labeled with years at the ends and the range as text below ("Seasons 20–40 · 2003–2024"). The handles can meet (one season) but not cross.
 - **Difficulty:** a four-way segmented control, Any selected by default, with no description line.
 - **Double Schmegettes:** a switch. The line beside it says "Two boards, then Final" or "One board, then Final".
-- **Default spoken clue value:** a two-way segmented control, **Ask** (default) or **Lowest left**. The line under it, the same for both, says when it applies: "When a player says just the category".
+- **Default spoken clue value:** a two-way segmented control, **Ask** (default) or **Lowest**. No line under it.
 - Changes apply as they're made; **Done** or a tap outside closes the sheet.
 - Laid out for 844 × 390 without scrolling, like every host screen.
 
@@ -135,7 +135,7 @@ A slim banner across the top of the host lobby's stage, above the title. ✕ hid
 1. Player enters the code on Home → `/join/K7RXM`.
 2. The microphone screen: **Allow microphone**. The player can't go on until it's allowed ([gameplay](../gameplay/interaction-design.md#microphone-permission)).
 3. "What's your name?" with the last name used prefilled, then **Join**.
-4. "You're in, Alice." with **Edit name** and **Leave**, and the buzzer pinned to the bottom of the screen (dim; a tap only animates it). The buzzer stays there for the rest of the game ([gameplay](../gameplay/interaction-design.md)).
+4. "You're in, Alice." and under it "Look for your name on the TV." (phones don't show who's hosting), with **Edit name** and **Leave**, and the buzzer pinned to the bottom of the screen (dim; a tap only animates it). The buzzer stays there for the rest of the game ([gameplay](../gameplay/interaction-design.md)).
 5. On Start everyone sees "Shuffling a fresh board…" ([game-history](../game-history/interaction-design.md)).
 
 ### Start (host device)
@@ -191,8 +191,8 @@ When the host joined, their controls live in the **player column** on the right 
 | A player joins or leaves while the player list is folded | The tab's count updates; a join flashes the tab once |
 | A player reconnects or drops while the list is folded | Nothing on the tab changes; open the list to see "(reconnecting)" |
 | The host taps 🔊 or ⚙ with a screen reader | The buttons are announced as "Narrator voice: Norman" and "Game options" |
-| Default spoken clue value is Lowest left, and the controller says "Opera" with Opera 200 done and 400, 600, 800 left | Opera 400 is picked at once, with no confirmation |
-| A device saved Quick picks on from before | Opens as Lowest left (off opens as Ask) |
+| Default spoken clue value is Lowest, and the controller says "Opera" with Opera 200 done and 400, 600, 800 left | Opera 400 is picked at once, with no confirmation |
+| A device saved Quick picks on from before | Opens as Lowest (off opens as Ask) |
 | Host renames Alice to "Dan" while Alice is editing her own name | The latest save wins. Alice's phone shows whichever name was saved last |
 | Host renames a player to a name already in the room | The "Name 2" rule applies, as for any edit |
 | Host renames a player, who presses Leave and joins again | They're asked their name again, prefilled with the name their device remembers (not the host's rename) |

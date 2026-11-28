@@ -85,6 +85,8 @@ export function useAnswerCapture(state: RoomState, userId: string, send: (m: Cli
   const submit = useCallback(
     (text: string, alternatives: string[] = []) => {
       confirmedRef.current = false;
+      // Sent: forget it, or a later Daily Double (which has no buzz to start afresh) sends it.
+      finalRef.current = null;
       clearTimeout(quietRef.current);
       send({
         type: "submit_answer",

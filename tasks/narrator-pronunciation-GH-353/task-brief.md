@@ -46,3 +46,6 @@ None.
 ## Docs to update
 
 Remove **Not yet implemented** (`narrator-pronunciation`) from `docs/product-docs/features/gameplay/feature-brief.md`.
+
+## Branch
+`bug-fix/GH-353-narrator-pronunciation`, from and into `develop`

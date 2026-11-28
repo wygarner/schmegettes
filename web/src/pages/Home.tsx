@@ -300,7 +300,7 @@ export function Home() {
           <Row
             icon="tv"
             title="Host a game"
-            sub="On the device you'll put on the TV"
+            sub="Start a game for your friends to join"
             onClick={() => void hostAGame()}
             trailing={checking ? <Spinner color={QUIET} /> : undefined}
           />
@@ -341,12 +341,7 @@ export function Home() {
         }}
       />
 
-      <MenuSheet
-        opened={naming}
-        onClose={() => setNaming(false)}
-        title="What's your name?"
-        description="Shown on the TV as “Hosted by …”."
-      >
+      <MenuSheet opened={naming} onClose={() => setNaming(false)} title="What's your name?">
         <form onSubmit={create}>
           <Stack gap={18}>
             <Field

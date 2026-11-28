@@ -44,19 +44,19 @@ test("back to Any is null", () => {
   expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_OPTIONS, difficulty: null });
 });
 
-test("Default spoken clue value: Ask by default; Lowest left and Ask set quickPicks", () => {
+test("Default spoken clue value: Ask by default; Lowest and Ask set quickPicks", () => {
   const onChange = show(DEFAULT_OPTIONS);
   expect(screen.queryByText("Quick picks")).toBeNull();
   expect(screen.getByText("Default spoken clue value")).toBeInTheDocument();
-  expect(screen.getByText("When a player says just the category")).toBeInTheDocument();
+  expect(screen.queryByText("When a player says just the category")).toBeNull();
   expect(screen.getByRole("radio", { name: "Ask" })).toBeChecked();
-  fireEvent.click(screen.getByRole("radio", { name: "Lowest left" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Lowest" }));
   expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_OPTIONS, quickPicks: true });
 });
 
-test("a room saved with Quick picks on opens as Lowest left", () => {
+test("a room saved with Quick picks on opens as Lowest", () => {
   const onChange = show({ ...DEFAULT_OPTIONS, quickPicks: true });
-  expect(screen.getByRole("radio", { name: "Lowest left" })).toBeChecked();
+  expect(screen.getByRole("radio", { name: "Lowest" })).toBeChecked();
   fireEvent.click(screen.getByRole("radio", { name: "Ask" }));
   expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_OPTIONS, quickPicks: false });
 });

@@ -1,15 +1,20 @@
-import { Anchor, Container, Group, Loader, Stack, Text, Title } from "@mantine/core";
+import { Group, Loader, Stack, Text } from "@mantine/core";
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { type GameDetail, gameDetail } from "../lib/games";
 import { money } from "../lib/money";
 import { detailWhen, ordinal, PLACE_COLOR } from "../lib/placement";
 import { resumeGame } from "../lib/rooms";
 import { GoldButton } from "../ui/GoldButton";
-import { HomeButton } from "../ui/HomeButton";
-import { DISPLAY, PHONE_BG, RED, SOFT } from "../ui/tokens";
+import { MenuScreen } from "../ui/menu";
+import { DISPLAY, RED, SOFT } from "../ui/tokens";
 
 type Load = { kind: "loading" } | { kind: "missing" } | { kind: "error" } | { kind: "ready"; game: GameDetail };
+
+/** "Sat, Nov 28": the game page's title. */
+function gameDay(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
 
 /** /games/:gameId: one past game's scoreboard, for anyone who played or watched it. */
 export function GameScoreboard() {
@@ -29,25 +34,19 @@ export function GameScoreboard() {
     };
   }, [gameId]);
 
+  // The standard menu header, as on My games and Stats: back to My games, the game's day.
+  const title = load.kind === "ready" ? gameDay(load.game.startedAt) : "Game";
   return (
-    <div style={{ minHeight: "100dvh", background: PHONE_BG, color: "#fff" }}>
-      <Container size="xs" py="lg">
-        <Group justify="space-between" wrap="nowrap" style={{ margin: "-10px -10px 0 0" }}>
-          <Anchor component={Link} to="/games" size="sm" c="mauve.2">
-            ‹ My games
-          </Anchor>
-          <HomeButton />
+    <MenuScreen title={title} back={{ label: "My games", to: "/games" }}>
+      {load.kind === "loading" && (
+        <Group justify="center" mt="xl">
+          <Loader color="green.4" />
         </Group>
-        {load.kind === "loading" && (
-          <Group justify="center" mt="xl">
-            <Loader color="green.4" />
-          </Group>
-        )}
-        {load.kind === "missing" && <Text mt="xl">This game isn't in your history.</Text>}
-        {load.kind === "error" && <Text mt="xl">Couldn't load this game. Try again.</Text>}
-        {load.kind === "ready" && <Board game={load.game} />}
-      </Container>
-    </div>
+      )}
+      {load.kind === "missing" && <Text mt="xl">This game isn't in your history.</Text>}
+      {load.kind === "error" && <Text mt="xl">Couldn't load this game. Try again.</Text>}
+      {load.kind === "ready" && <Board game={load.game} />}
+    </MenuScreen>
   );
 }
 
@@ -58,11 +57,6 @@ function Board({ game }: { game: GameDetail }) {
       <Text c={SOFT} size="sm">
         {detailWhen(game.startedAt, game.finishedAt)}
       </Text>
-      {game.hostDisplayName && (
-        <Title order={1} ff={DISPLAY} fw={700} fz={30}>
-          Hosted by {game.hostDisplayName}
-        </Title>
-      )}
       {unfinished && (
         <Text size="sm" c="orange.3" p="xs" style={{ border: "1px solid rgba(255,169,77,.4)", borderRadius: 10 }}>
           Unfinished: these are the scores when the room closed.

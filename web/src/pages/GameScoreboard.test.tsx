@@ -39,12 +39,14 @@ function show() {
 
 beforeEach(() => vi.mocked(gameDetail).mockReset());
 
-test("the scoreboard: date and length, host, ties, (you), Former player", async () => {
+test("the scoreboard: the menu header, date and length, ties, (you), Former player", async () => {
   vi.mocked(gameDetail).mockResolvedValue({ ok: true, data: detail });
   show();
   const board = await screen.findByLabelText("Scoreboard");
   expect(screen.getByText("Oct 26, 2026 · 8:14 PM · 41 min")).toBeInTheDocument();
-  expect(screen.getByText("Hosted by Carol")).toBeInTheDocument();
+  expect(screen.queryByText(/Hosted by/)).toBeNull();
+  expect(screen.getByRole("heading", { name: "Mon, Oct 26" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /My games/ })).toHaveAttribute("href", "/games");
   expect(board.querySelector("[aria-current]")).toHaveTextContent("Dana (you)");
   expect(board).toHaveTextContent("2ndBob");
   expect(board).toHaveTextContent("2ndCarol");

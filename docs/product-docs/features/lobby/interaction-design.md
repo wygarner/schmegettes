@@ -21,7 +21,7 @@ Host a game ─▶ name ─▶ creating ─▶ lobby ──Start──▶ buildi
 
 ### Host a game (host device)
 
-1. Host presses **Host a game** (on Home, under it: "Start a game for your friends to join"; **Not yet implemented**: `copy-tidy`, today "On the device you'll put on the TV").
+1. Host presses **Host a game** (on Home, under it: "Start a game for your friends to join").
 2. A modal asks "What's your name?" (no line under it), prefilled with the last name used, then **Create room**. The button shows a spinner and can't be pressed again.
 3. The room is created (target under 1 s) and the browser goes to `/host/K7RXM`.
 4. The lobby shows the code at once. The contestant list starts empty: "Waiting for players…"

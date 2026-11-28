@@ -56,3 +56,6 @@ None.
 ## Docs to update
 
 Remove **Not yet implemented** (`leaderboard-minimum`) from `docs/product-docs/features/stats-and-leaderboard/feature-brief.md`.
+
+## Branch
+`enhancement/GH-352-leaderboard-minimum`, from and into `develop`

@@ -47,3 +47,6 @@ None.
 ## Docs to update
 
 Remove **Not yet implemented** (`copy-tidy`) from `docs/product-docs/features/lobby/interaction-design.md`.
+
+## Branch
+`enhancement/GH-351-copy-tidy`, from and into `develop`

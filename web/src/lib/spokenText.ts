@@ -82,6 +82,20 @@ function ordinal(n: number): string {
   return `${cardinal(n - (n % 100))} ${ordinal(n % 100)}`;
 }
 
+/** How the narrator says the game's name: sh-meg-gets. Piper reads "Schmegettes" from its
+ * spelling, which comes out wrong; tune this respelling by ear with each voice. */
+export const SCHMEGETTES_SPOKEN = "Shmeg-gets";
+
+function brandName(text: string): string {
+  return text.replace(/\bSchmegettes(?:'s|')?(?=\W|$)/gi, (m) =>
+    m.toLowerCase().endsWith("'s")
+      ? `${SCHMEGETTES_SPOKEN}'s`
+      : m.endsWith("'")
+        ? `${SCHMEGETTES_SPOKEN}'`
+        : SCHMEGETTES_SPOKEN,
+  );
+}
+
 function blanks(text: string): string {
   return text.replace(/_{2,}/g, "blank");
 }
@@ -262,7 +276,8 @@ function cleanUp(text: string): string {
 
 /** Rewrites a displayed line into the words and pauses Piper should speak. */
 export function spokenText(text: string): string {
-  let spoken = blanks(text);
+  let spoken = brandName(text);
+  spoken = blanks(spoken);
   spoken = fractions(spoken);
   spoken = wordSlashes(spoken);
   spoken = dashes(spoken);

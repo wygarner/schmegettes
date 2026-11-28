@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { spokenText } from "./spokenText";
+import { SCHMEGETTES_SPOKEN, spokenText } from "./spokenText";
 
 describe("punctuation and symbols", () => {
   test.each([
@@ -82,4 +82,20 @@ describe("Roman numerals", () => {
     "leaves %s alone",
     (text) => expect(spokenText(text)).toBe(text),
   );
+});
+
+describe("the game's name", () => {
+  test("is respelled so the narrator says sh-meg-gets", () => {
+    expect(spokenText("The Final Schmegettes category is: OPERA.")).toBe(
+      `The Final ${SCHMEGETTES_SPOKEN} category is: OPERA.`,
+    );
+    expect(spokenText("Double Schmegettes!")).toBe(`Double ${SCHMEGETTES_SPOKEN}!`);
+  });
+  test("any case, and the possessive", () => {
+    expect(spokenText("SCHMEGETTES")).toBe(SCHMEGETTES_SPOKEN);
+    expect(spokenText("schmegettes's rules")).toBe(`${SCHMEGETTES_SPOKEN}'s rules`);
+  });
+  test("only the whole word", () => {
+    expect(spokenText("Schmegettesville")).toBe("Schmegettesville");
+  });
 });

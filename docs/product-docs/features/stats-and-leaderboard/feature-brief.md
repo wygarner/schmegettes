@@ -48,7 +48,7 @@ Both are built on [accounts](../accounts/feature-brief.md): they follow a player
 ### Leaderboard
 
 - **One leaderboard for everyone** on Schmegettes with an account (owner's choice, 2026-11-10).
-- **Who's on it:** signed-in players with at least one counted game who haven't hidden themselves. There is no minimum (Wyatt, 2026-11-28; it was 10 games; **Not yet implemented**: `leaderboard-minimum`): a player with one win leads at 100% until others catch up.
+- **Who's on it:** signed-in players with at least one counted game who haven't hidden themselves. There is no minimum (Wyatt, 2026-11-28; it was 10 games): a player with one win leads at 100% until others catch up.
 - Dedicated QA accounts never appear on the leaderboard and never shift a real player's rank.
 - **Ranked by win rate.** Ties go to more wins, then more games; still tied, they share a rank (two players at 4th, the next is 6th).
 - Shows the **top 50**. A player outside the top 50 sees their own row pinned at the bottom with their rank.

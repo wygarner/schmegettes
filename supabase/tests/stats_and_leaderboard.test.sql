@@ -1,7 +1,7 @@
 -- All-time stats and leaderboard. Run with `mise run db:test`.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(29);
 
 create schema tests;
 grant usage on schema tests to public;
@@ -125,11 +125,12 @@ select is((select career_total from private.my_stats()), 550::bigint, 'career to
 select is((select correct from private.my_stats()), '{"right":3,"judged":5}'::jsonb, 'regular accuracy uses final verdicts and excludes pending');
 select is((select daily_doubles from private.my_stats()), '{"right":1,"wrong":1}'::jsonb, 'Daily Double record');
 select is((select final from private.my_stats()), '{"right":1,"wrong":0}'::jsonb, 'Final record');
-select is((select leaderboard->>'state' from private.my_stats()), 'needs-games', 'fewer than ten games needs games');
+select is((select leaderboard->>'state' from private.my_stats()), 'ranked', 'any counted game ranks: there is no minimum');
 
 select tests.as_user('23900000-0000-4000-8000-000000000004');
 select is((select games from private.my_stats()), 0, 'new account gets an empty stats row');
 select ok((select wins is null and average_score is null and correct->'right' = 'null'::jsonb from private.my_stats()), 'empty stats are null');
+select is((select leaderboard from private.my_stats()), '{"state":"needs-games","gamesToGo":1}'::jsonb, 'no counted games: one game to go');
 select throws_ok($$ select private.leaderboard() $$, 'P0001', 'no counted games', 'no-game account cannot read leaderboard');
 select tests.as_user('23900000-0000-4000-8000-000000000003', true);
 select throws_ok($$ select * from private.my_stats() $$, '42501', 'not signed in', 'guest cannot read stats');
@@ -140,14 +141,11 @@ select ok(not has_function_privilege('anon', 'private.my_stats()', 'execute'), '
 select ok(not has_function_privilege('anon', 'private.leaderboard()', 'execute'), 'anon cannot execute leaderboard');
 select ok(not has_function_privilege('authenticated', 'private.counted_games(uuid)', 'execute'), 'counted_games is internal');
 
--- Nine games does not rank; the tenth does immediately.
-select tests.add_game('23900000-0000-4000-8000-000000000005', true) from generate_series(1, 9);
-select tests.as_user('23900000-0000-4000-8000-000000000005');
-select is((private.leaderboard()->>'myState'), 'needs-games', 'nine games is not ranked');
-select tests.as_owner();
+-- One finished game ranks at once; the leaderboard never sends gamesToGo.
 select tests.add_game('23900000-0000-4000-8000-000000000005', true);
 select tests.as_user('23900000-0000-4000-8000-000000000005');
-select is((private.leaderboard()->>'myState'), 'ranked', 'the tenth finished game ranks immediately');
+select is((private.leaderboard()->>'myState'), 'ranked', 'one finished game ranks immediately');
+select ok(not (private.leaderboard() ? 'gamesToGo'), 'the leaderboard has no gamesToGo');
 
 -- Visibility changes remove the caller immediately.
 update public.profiles set show_on_leaderboard = false where user_id = '23900000-0000-4000-8000-000000000005';

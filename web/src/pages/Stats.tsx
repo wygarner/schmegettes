@@ -208,8 +208,8 @@ function You({ data }: { data: MyStats }) {
 function LeaderboardState({ state }: { state: MyStats["leaderboard"] }) {
   if (state.state === "ranked")
     return <p style={{ margin: 0, color: SOFT }}>Leaderboard rank: {ordinal(state.rank)}</p>;
-  if (state.state === "needs-games")
-    return <p style={{ margin: 0, color: SOFT }}>Play {state.gamesToGo} more games to get on the leaderboard.</p>;
+  // needs-games now only means "no counted game yet", which the empty stats already say.
+  if (state.state === "needs-games") return null;
   return (
     <p style={{ margin: 0, color: SOFT }}>
       You're hidden from the leaderboard. <Link to="/account">Change it in Account.</Link>
@@ -221,14 +221,9 @@ function Leaderboard({ data }: { data: LeaderboardData }) {
   if (data.rows.length === 0) {
     return (
       <div>
-        <EmptyState icon="history" tint={SOFT} title="Nobody's played 10 games yet. Keep playing." />
+        <EmptyState icon="history" tint={SOFT} title="Nobody's on the leaderboard yet. Finish a game to get on it." />
         {data.myState === "hidden" && (
           <p style={{ color: SOFT, textAlign: "center" }}>You're hidden from the leaderboard.</p>
-        )}
-        {data.myState === "needs-games" && (
-          <p style={{ color: SOFT, textAlign: "center" }}>
-            Play {data.gamesToGo} more games to get on the leaderboard.
-          </p>
         )}
       </div>
     );
@@ -279,12 +274,8 @@ function Leaderboard({ data }: { data: LeaderboardData }) {
           )}
         </tbody>
       </table>
-      {data.myState === "needs-games" && (
-        <p style={{ color: SOFT }}>Play {data.gamesToGo} more games to get on the leaderboard.</p>
-      )}
       {data.myState === "hidden" && <p style={{ color: SOFT }}>You're hidden from the leaderboard.</p>}
-      {data.rows.length < 10 && <p style={{ color: QUIET, fontSize: 13 }}>More players appear after 10 games.</p>}
-      <p style={{ color: QUIET, fontSize: 13 }}>Win rate across finished games. 10 games to qualify.</p>
+      <p style={{ color: QUIET, fontSize: 13 }}>Win rate across finished games.</p>
     </div>
   );
 }

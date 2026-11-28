@@ -297,7 +297,7 @@ export function PlayerView({
         <Text size="sm" c={SOFT} mt={6}>
           {state.rematch
             ? `Same room, fresh board. Waiting for ${state.hostDisplayName} to start.`
-            : `Hosted by ${state.hostDisplayName}. Look for your name on the TV.`}
+            : "Look for your name on the TV."}
         </Text>
       </div>
       {editing ? (

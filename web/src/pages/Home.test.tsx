@@ -117,9 +117,11 @@ test("enables Join only for a full code, then opens the join page", () => {
 test("Host a game asks for a name, prefilled with the last one", async () => {
   window.localStorage.setItem("schmegettes.displayName", "Wyatt");
   renderHome();
+  expect(screen.getByText("Start a game for your friends to join")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Host a game" }));
   const input = await screen.findByLabelText("Your name");
   expect(input).toHaveValue("Wyatt");
+  expect(screen.queryByText(/Shown on the TV/)).toBeNull();
 
   fireEvent.change(input, { target: { value: "   " } });
   expect(screen.getByRole("button", { name: "Create room" })).toBeDisabled();

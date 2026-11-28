@@ -48,7 +48,7 @@ Both are built on [accounts](../accounts/feature-brief.md): they follow a player
 ### Leaderboard
 
 - **One leaderboard for everyone** on Schmegettes with an account (owner's choice, 2026-11-10).
-- **Who's on it:** signed-in players with at least **10 counted games** who haven't hidden themselves. Below 10: "Play 7 more games to get on the leaderboard."
+- **Who's on it:** signed-in players with at least one counted game who haven't hidden themselves. There is no minimum (Wyatt, 2026-11-28; it was 10 games): a player with one win leads at 100% until others catch up.
 - Dedicated QA accounts never appear on the leaderboard and never shift a real player's rank.
 - **Ranked by win rate.** Ties go to more wins, then more games; still tied, they share a rank (two players at 4th, the next is 6th).
 - Shows the **top 50**. A player outside the top 50 sees their own row pinned at the bottom with their rank.
@@ -75,13 +75,13 @@ Both are built on [accounts](../accounts/feature-brief.md): they follow a player
 |---|---|---|
 | People you've played with | Only shows names you've already seen on a scoreboard | Small groups make a thin leaderboard |
 | Per room group | A leaderboard for each regular group | Needs a new idea, a lasting group, because rooms close after each session |
-| **Everyone (chosen)** | One leaderboard, simple to understand | Shows names to people who've never played together. Limited by: accounts only, 10-game minimum, viewers must have played, names only, opt-out |
+| **Everyone (chosen)** | One leaderboard, simple to understand | Shows names to people who've never played together. Limited by: accounts only, viewers must have played, names only, opt-out |
 
 **Ranking metric** (product default, to confirm):
 
 | Option | For | Against |
 |---|---|---|
-| **Win rate, 10-game minimum (chosen)** | Rewards winning, not just playing a lot | A win against one opponent counts the same as a win against five |
+| **Win rate (chosen; a 10-game minimum until 2026-11-28)** | Rewards winning, not just playing a lot | A win against one opponent counts the same as a win against five |
 | Total wins | Easy to understand | The most frequent player always leads |
 | Average score | Rewards strong play even without wins | Boards and opponents differ a lot between games |
 

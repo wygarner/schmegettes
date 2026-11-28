@@ -499,13 +499,13 @@ describe("game options", () => {
     expect(onOptions).toHaveBeenLastCalledWith({ ...DEFAULT_OPTIONS, doubleRound: false });
   });
 
-  test("Default spoken clue value: Ask by default; Lowest left turns quickPicks on", () => {
+  test("Default spoken clue value: Ask by default; Lowest turns quickPicks on", () => {
     const onOptions = withOptions(DEFAULT_OPTIONS);
     fireEvent.click(screen.getByRole("button", { name: "Game options" }));
     const sheet = screen.getByRole("dialog", { name: "Game options" });
     expect(sheet).toHaveTextContent("Default spoken clue value");
     expect(within(sheet).getByRole("radio", { name: "Ask" })).toBeChecked();
-    fireEvent.click(within(sheet).getByRole("radio", { name: "Lowest left" }));
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Lowest" }));
     expect(onOptions).toHaveBeenLastCalledWith({ ...DEFAULT_OPTIONS, quickPicks: true });
   });
 

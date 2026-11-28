@@ -32,7 +32,7 @@
 
 - Numbers use the scoreboard's number style (Oswald). Negative dollar amounts show as "−$400", like scoreboards.
 - **Best** opens that game's scoreboard (`/games/{id}`).
-- The last line is "Leaderboard rank: 12th", "Play 7 more games to get on the leaderboard.", or "You're hidden from the leaderboard." (linking to Account).
+- The last line is "Leaderboard rank: 12th" or "You're hidden from the leaderboard." (linking to Account).
 - No counted games: "Play a game to see your stats." and **Join a game**.
 
 ## Leaderboard
@@ -53,15 +53,14 @@
 │ 63  Wyatt (you)    15%      3      20  │
 │                                        │
 │ Win rate across finished games.        │
-│ 10 games to qualify.                   │
+│                                        │
 └────────────────────────────────────────┘
 ```
 
 - Top 50, one row per player. My row is highlighted and says "(you)". If I'm outside the top 50, my row is pinned below a divider.
 - 1st, 2nd and 3rd ranks use the gold, silver and bronze from My games' placement badges.
 - Rows aren't tappable (no other players' stats).
-- Fewer than 10 players qualify: show who does, plus "More players appear after 10 games."
-- Nobody qualifies yet: "Nobody's played 10 games yet. Keep playing."
+- Nobody has a counted game yet: "Nobody's on the leaderboard yet. Finish a game to get on it."
 
 ## Guests and new accounts
 
@@ -69,12 +68,11 @@
 |---|---|---|
 | Guest | "Sign in to see your stats and the leaderboard." **Sign in** ([accounts](../accounts/interaction-design.md)) | Same |
 | Signed in, no counted games | "Play a game to see your stats." | "Play a game to see the leaderboard." |
-| Signed in, 1–9 counted games | Stats | Leaderboard, my row not shown, "Play 7 more games to get on the leaderboard." at the bottom |
 | Signed in, hidden | Stats | Leaderboard without me, "You're hidden from the leaderboard." at the bottom |
 
 ## Account page
 
-**Show me on the leaderboard** switch ([accounts](../accounts/interaction-design.md#account-page-account)), on by default, saves at once. Turning it off: toast "You're hidden from the leaderboard." Turning it on: toast "You're on the leaderboard." (or "You'll appear after 10 games.").
+**Show me on the leaderboard** switch ([accounts](../accounts/interaction-design.md#account-page-account)), on by default, saves at once. Turning it off: toast "You're hidden from the leaderboard." Turning it on: toast "You're on the leaderboard." (or "You'll appear after your first game.").
 
 ## Edge cases
 

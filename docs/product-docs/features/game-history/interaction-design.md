@@ -80,7 +80,7 @@ Oct 26, 2026 · 8:14 PM · 41 min
 4th  Former player  −$400
 ```
 
-Above the list: "‹ My games", then the date, start time and length, then "Hosted by {name}". My row is highlighted in gold with "(you)", 🏆 marks 1st (not on an unfinished game), "Former player" is in italics. An unfinished game shows "Unfinished: these are the scores when the room closed." A game I watched says "You watched this game."
+Above the list: the standard menu header, as on My games and Stats, with back to **My games** and the game's date as the title; under it, the start time and length. My row is highlighted in gold with "(you)", 🏆 marks 1st (not on an unfinished game), "Former player" is in italics. An unfinished game shows "Unfinished: these are the scores when the room closed." A game I watched says "You watched this game."
 
 Names are as they were in that game. A non-playing host and spectators can open it but aren't listed in the scoreboard.
 

@@ -14,7 +14,7 @@ export function seasonsText(range: [number, number] | null): string {
 
 /**
  * The lobby's game options: seasons, difficulty, Double Schmegettes, and the default spoken clue value
- * (stored as `quickPicks`: Lowest left is true). Each change applies at once
+ * (stored as `quickPicks`: Lowest is true). Each change applies at once
  * (onChange); Done or a tap outside closes it. Rules:
  * docs/product-docs/features/lobby/interaction-design.md, "Game options".
  */
@@ -106,12 +106,9 @@ export function GameOptionsSheet({
             onChange={(v) => onChange({ ...options, quickPicks: v === "lowest" })}
             data={[
               { value: "ask", label: "Ask" },
-              { value: "lowest", label: "Lowest left" },
+              { value: "lowest", label: "Lowest" },
             ]}
           />
-          <Text size="sm" c={SOFT} mt={4}>
-            When a player says just the category
-          </Text>
         </div>
       </Stack>
       <Group justify="flex-end" mt="sm">

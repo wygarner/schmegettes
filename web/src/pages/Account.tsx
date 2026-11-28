@@ -97,7 +97,7 @@ export function Account() {
       setToast(
         stats.kind === "ok" && stats.data.leaderboard.state === "ranked"
           ? "You're on the leaderboard."
-          : "You'll appear after 10 games.",
+          : "You'll appear after your first game.",
       );
     }
     setVisibilitySaving(false);

@@ -71,19 +71,20 @@ test("guest gets the sign-in entry", async () => {
   expect(await screen.findByLabelText("Email")).toBeInTheDocument();
 });
 
-test("leaderboard highlights and pins my row and shows needs-games", async () => {
+test("leaderboard highlights and pins my row, with no games-to-go line", async () => {
   vi.mocked(getLeaderboard).mockResolvedValue({
     kind: "ok",
     data: {
       rows: [{ rank: 1, name: "Alice", winRate: 70, wins: 7, games: 10, isMe: false }],
       me: { rank: 63, name: "Wyatt", winRate: 15, wins: 3, games: 20, isMe: true },
-      myState: "needs-games",
-      gamesToGo: 7,
+      myState: "ranked",
     },
   });
   show("/stats/leaderboard");
   expect(await screen.findByText("Wyatt (you)")).toBeInTheDocument();
-  expect(screen.getByText("Play 7 more games to get on the leaderboard.")).toBeInTheDocument();
+  expect(screen.queryByText(/more games/)).toBeNull();
+  expect(screen.queryByText(/10 games/)).toBeNull();
+  expect(screen.getByText("Win rate across finished games.")).toBeInTheDocument();
 });
 
 test("hidden state and retry are shown", async () => {
@@ -96,6 +97,6 @@ test("hidden state and retry are shown", async () => {
   show("/stats/leaderboard");
   expect(await screen.findByText("Couldn't load stats. Try again.")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-  expect(await screen.findByText("Nobody's played 10 games yet. Keep playing.")).toBeInTheDocument();
+  expect(await screen.findByText("Nobody's on the leaderboard yet. Finish a game to get on it.")).toBeInTheDocument();
   expect(screen.getByText("You're hidden from the leaderboard.")).toBeInTheDocument();
 });

@@ -59,3 +59,6 @@ None.
 ## Docs to update
 
 None. The rule is unchanged.
+
+## Branch
+`bug-fix/GH-358-dd-stale-answer`, from and into `develop`

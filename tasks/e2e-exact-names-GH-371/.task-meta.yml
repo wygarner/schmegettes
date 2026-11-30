@@ -1,5 +1,0 @@
-issue: 371
-key: GH-371
-title: "The E2E suite finds buttons by exact name, whatever the board's categories are"
-task-type: bug-fix
-created: 2026-11-30

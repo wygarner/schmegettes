@@ -164,7 +164,7 @@ async function say(phone: Page, text: string, timeout = 20_000) {
 
 /** Buzzes as soon as buzzing opens, then answers. */
 async function buzzAndAnswer(phone: Page, answer: string) {
-  const buzzer = phone.getByRole("button", { name: "Buzz" });
+  const buzzer = phone.getByRole("button", { name: "Buzz", exact: true });
   await expect(buzzer).toHaveText(/Buzz now/, { timeout: CLUE_TIMEOUT });
   await buzzer.click();
   await say(phone, answer);
@@ -173,14 +173,17 @@ async function buzzAndAnswer(phone: Page, answer: string) {
 /** The controller taps a clue and confirms. Returns true if it was a Daily Double. */
 async function pick(ctl: Player, which: "lowest" | "highest" | "any"): Promise<boolean> {
   const cells = ctl.page.locator("[data-clue-id]:not([disabled])");
-  const labels = await cells.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""));
-  const value = (l: string) => Number(l.match(/for (\d+)$/)?.[1] ?? 0);
-  const sorted = [...labels].sort((x, y) => value(x) - value(y));
-  const label = which === "highest" ? sorted[sorted.length - 1] : sorted[0];
-  await ctl.page.getByRole("button", { name: label, exact: true }).click();
-  await ctl.page.getByRole("button", { name: "Pick" }).click();
+  const clues = await cells.evaluateAll((els) =>
+    els.map((e) => ({ id: e.getAttribute("data-clue-id") ?? "", label: e.getAttribute("aria-label") ?? "" })),
+  );
+  const value = (clue: { label: string }) => Number(clue.label.match(/for (\d+)$/)?.[1] ?? 0);
+  const sorted = [...clues].sort((x, y) => value(x) - value(y));
+  const clue = which === "highest" ? sorted[sorted.length - 1] : sorted[0];
+  // By id and exact names: a category can be called anything ("DRAFT PICKS").
+  await ctl.page.locator(`[data-clue-id="${clue?.id ?? ""}"]`).click();
+  await ctl.page.getByRole("button", { name: "Pick", exact: true }).click();
   const wager = ctl.page.getByRole("region", { name: "Wager" });
-  const buzzer = ctl.page.getByRole("button", { name: "Buzz" });
+  const buzzer = ctl.page.getByRole("button", { name: "Buzz", exact: true });
   await expect(wager.or(buzzer.filter({ hasText: /Get ready|Buzz now|Not now/ })).first()).toBeVisible({
     timeout: CLUE_TIMEOUT,
   });

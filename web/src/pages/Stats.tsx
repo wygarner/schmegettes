@@ -275,7 +275,6 @@ function Leaderboard({ data }: { data: LeaderboardData }) {
         </tbody>
       </table>
       {data.myState === "hidden" && <p style={{ color: SOFT }}>You're hidden from the leaderboard.</p>}
-      <p style={{ color: QUIET, fontSize: 13 }}>Win rate across finished games.</p>
     </div>
   );
 }

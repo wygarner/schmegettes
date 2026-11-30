@@ -84,10 +84,8 @@ test("shows the QR above the code, the join URL in the top line, and an empty li
   // The QR comes first: above the code.
   expect(qr.compareDocumentPosition(code) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getByText("Join at example.test/join")).toBeInTheDocument();
-  // "Hosted by" moved into the player menu.
-  expect(screen.queryByText("Hosted by Wyatt")).toBeNull();
   openPlayers();
-  expect(screen.getByText("Hosted by Wyatt")).toBeInTheDocument();
+  expect(screen.queryByText(/Hosted by/)).toBeNull();
   expect(screen.getByText("Waiting for players…")).toBeInTheDocument();
   expect(screen.getByText("Players 0 / 6")).toBeInTheDocument();
 });
@@ -242,15 +240,11 @@ test("a disconnected player is dimmed and still counted", () => {
   expect(screen.getByRole("button", { name: "Start" })).toBeEnabled();
 });
 
-test("the host renames themself from the player menu's footer: remembered, no userId", () => {
-  const send = renderView(lobby());
+test("a host who isn't playing has no ✎ for their own name", () => {
+  renderView(lobby({ players: [player("a", "Alice")] }));
   openPlayers();
-  fireEvent.click(screen.getByRole("button", { name: "Edit your name" }));
-  expect(screen.getByRole("dialog", { name: "Rename Wyatt" })).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("What's your name?"), { target: { value: "Wy" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  expect(send).toHaveBeenCalledWith({ type: "set_display_name", displayName: "Wy" });
-  expect(window.localStorage.getItem("schmegettes.displayName")).toBe("Wy");
+  expect(screen.getByRole("button", { name: "Rename Alice" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Edit your name" })).toBeNull();
 });
 
 test("the host renames a player: their userId, and not remembered on this device", () => {
@@ -270,15 +264,15 @@ test("the host renames a player: their userId, and not remembered on this device
   expect(screen.getByRole("button", { name: "Rename Bob" })).toBeInTheDocument();
 });
 
-test("a playing host's own row renames the host, without userId", () => {
+test("a playing host's own row renames the host: remembered, no userId", () => {
   const send = renderView(lobby({ hostPlays: true, players: [player("host", "Wyatt", { role: "host" })] }));
   openPlayers();
-  // Two ways to the same name: the host's own row, and the "Hosted by" footer.
-  expect(screen.getAllByRole("button", { name: "Edit your name" })).toHaveLength(2);
-  fireEvent.click(screen.getAllByRole("button", { name: "Edit your name" })[0] as HTMLElement);
+  fireEvent.click(screen.getByRole("button", { name: "Edit your name" }));
+  expect(screen.getByRole("dialog", { name: "Rename Wyatt" })).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("What's your name?"), { target: { value: "Wy" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(send).toHaveBeenCalledWith({ type: "set_display_name", displayName: "Wy" });
+  expect(window.localStorage.getItem("schmegettes.displayName")).toBe("Wy");
 });
 
 test("Start closes the rename sheet without saving", () => {

@@ -82,7 +82,7 @@ Three kinds of admin. Only an account can be one, never a guest:
 - **An app admin can hand out hosting.** That's the point of the code, and it means an app admin can make themselves a host.
 - **A grantor the owner unmarks** can no longer grant or remove. The app admins they added stay.
 - **Deleting an account** ends its admin access. App admins it added stay, shown as added by a deleted account.
-- **Every grant and removal is recorded** in the audit log (who, whom, when), and each grant alerts the owner, as staff access does. A grant nobody recognizes means a grantor's account is compromised. Emails are never logged or put in the audit log.
+- **Every grant and removal is recorded** in the audit log (who, whom, when), and each grant alerts the owner by email. A grant nobody recognizes means a grantor's account is compromised. Emails are never logged or put in the audit log.
 - **Looking up an email** is for grantors only and has the admin rate limit, so it can't be used to find out who has an account.
 - Each environment has its own admins.
 

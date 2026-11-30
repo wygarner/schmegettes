@@ -82,7 +82,7 @@ These are starting numbers, to be revised from a week of production logs (`"rate
 
 ### Staff access
 
-Owner-role access is for migrations and the clue import only. To look at a player's, room's or game's data in production, the admin runs `scripts/staff-access.mjs` ([operator-scripts.md](../operations/operator-scripts.md)): it creates a grant with a reason and a duration (default 1 hour, at most 8), then reads through the api, which returns only that subject in a fixed shape (no emails, password hashes or tokens) until the grant expires or is revoked. Each grant logs `WARN` "staff access granted", which alerts the admin, and the grant and every read are audited.
+Owner-role access is for migrations and the clue import only. To look at a player's, room's or game's data in production, the admin runs `scripts/staff-access.mjs` ([operator-scripts.md](../operations/operator-scripts.md)): it creates a grant with a reason and a duration (default 1 hour, at most 8), then reads through the api, which returns only that subject in a fixed shape (no emails, password hashes or tokens) until the grant expires or is revoked. Each grant logs `WARN` "staff access granted" (alerting the admin on it is **not yet implemented**), and the grant and every read are audited.
 
 ## 5. Known gaps
 

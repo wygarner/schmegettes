@@ -8,7 +8,7 @@ Every way a person reaches production data outside the game itself: what each on
 
 | What | How | Who may run it | Logs | Audit rows |
 |---|---|---|---|---|
-| Look at a player's, room's or game's data | `scripts/staff-access.mjs` (below) | The admin (an account in `private.admins`) | `WARN` "staff access granted" (alerts the admin), `INFO` "staff access read" / "revoked" | `staff_access_granted`, `staff_read` per read, `staff_access_revoked` |
+| Look at a player's, room's or game's data | `scripts/staff-access.mjs` (below) | The admin (an account in `private.admins`) | `WARN` "staff access granted" (alerting the admin on it is **not yet implemented**), `INFO` "staff access read" / "revoked" | `staff_access_granted`, `staff_read` per read, `staff_access_revoked` |
 | Read the audit log | `scripts/staff-access.mjs --env … audit` | The admin | The request line | — |
 | Reset a player's password | SQL editor (below) | The admin, on the player's request | — | `password_changed`, no actor, `details.via = postgres` |
 | Delete an account on request | SQL editor, `private.admin_delete_account` (below) | The admin, on the owner's request or to free a squatted email | — | `account_deleted`, actor the admin, `details.by = admin` |
@@ -67,7 +67,7 @@ update private.admins set can_grant = true   -- false to unmark
 where user_id = (select id from auth.users where email = lower('you@example.com') and not is_anonymous);
 ```
 
-It takes effect at their next request. Unmarking leaves the app admins they added; remove one in the app as another grantor, or in SQL: `delete from private.app_admins where user_id = '<user id>';` (not audited).
+It takes effect at their next request. Unmarking leaves them a full admin (if the account may be stolen, follow [incident-response.md](./incident-response.md#an-app-admin-nobody-recognizes)) and leaves the app admins they added; remove one in the app as another grantor, or in SQL: `delete from private.app_admins where user_id = '<user id>';` (not audited).
 
 ## Resetting a password
 

@@ -25,12 +25,27 @@ The `env` label is in every alert email's subject (`env=production` or `env=stag
 
 ## An app admin nobody recognizes
 
-An "App admin added" alert you weren't expecting means a grantor's account or phone is in someone else's hands. In that environment:
+An "App admin added" alert you weren't expecting means a grantor's account or phone may be in someone else's hands. A grantor is also a full admin, who can see hosts' emails, post notices and open a player's data, so unmarking them isn't enough. In that environment's SQL editor:
 
-1. In `private.audit_log` (or `scripts/staff-access.mjs --env … audit`), find the `app_admin_added` rows: `actor` is the grantor, `subject_id` the account they added.
-2. Unmark the grantor ([operator-scripts.md](./operator-scripts.md#grantors-and-app-admins)), and reset their password ([operator-scripts.md](./operator-scripts.md#resetting-a-password)).
-3. Remove the app admins they added, in the app as another grantor or in SQL.
-4. **Rotate now**, and check the hosts list on the devtools Admin page for anyone who used the old code.
+1. Find the grants. `actor` is the grantor, `subject_id` the account they added:
+   ```sql
+   select at, actor, subject_id from private.audit_log where action = 'app_admin_added' order by at desc limit 20;
+   ```
+2. Take the grantor off the admin list. This stops every admin request at once, even with a token they already hold:
+   ```sql
+   delete from private.admins where user_id = '<actor>';
+   ```
+3. Reset their password ([operator-scripts.md](./operator-scripts.md#resetting-a-password)), then sign out every device, in that order. Deleting the sessions also ends their refresh tokens; an access token already issued still works as an ordinary player for up to an hour:
+   ```sql
+   delete from auth.sessions where user_id = '<actor>';
+   ```
+4. Remove the app admins they added:
+   ```sql
+   delete from private.app_admins where granted_by = '<actor>';
+   ```
+5. As another full admin, **Rotate now**, and on the devtools Admin page remove any host you don't recognize. If there is no other full admin, sign up a new account and add it first ([deployment.md](./deployment.md#host-access-after-a-release)).
+6. See what else the account did: `select * from private.audit_log where actor = '<actor>' order by at desc;`. Look for staff access, notices, removed hosts and deleted accounts.
+7. Put the person back on the admin list, and mark them a grantor again, only once they control the account.
 
 ## Rolling back
 

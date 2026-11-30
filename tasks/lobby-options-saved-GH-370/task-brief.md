@@ -126,3 +126,6 @@ In the implementation PR:
 1. **No answer after 5 s shows "Starting may use earlier ones."** The brief says to show what the room has, and promises Start plays it. While the request may still arrive, that promise can't be kept, so this uses the brief's more careful message.
 2. **A request given up at 10 s can still reach the server late,** after a newer one. Nothing in the web app can call it back; ruling it out needs versioned saves in the api. Accepted as very unlikely.
 3. **Not fixed here:** ⚙ shows in a resume lobby, though the docs say it doesn't. Changing options there has no effect. It needs its own bug fix if it matters.
+
+## Branch
+`bug-fix/GH-370-lobby-options-saved`, from and into `develop`

@@ -14,6 +14,7 @@ Our clues come from a dataset we can use only privately ([clue catalog](../clue-
 | Admin (us) | "At a party, I open Schmegettes on my phone, read the host code and tell it to a guest. No laptop." |
 | Admin (us) | "I see who has host access and take it away from anyone." |
 | Admin (us) | "If a code gets passed around, I kill it right away." |
+| Admin allowed to grant | "I let a friend who runs game nights read the host code on their own phone, without giving them anything else." |
 | Invited host | "I type my code once on my iPhone, then host exactly as before." |
 | Contestant | "I join with the code on the TV, as before. No account, no invite." |
 | Someone who finds the site | "I can't start a game or see a single clue." |
@@ -61,6 +62,31 @@ The admin page needs a laptop with devtools. The admin screen is the part of it 
   - **Rotate now**, with the same confirmation and effect as on the admin page.
 - **Not here:** the hosts list, notes, Remove, and service notices. They stay on the devtools admin page.
 - It uses the same admin API and the same checks as the admin page. The api surface doesn't change; only the web app gains a screen.
+
+### Granting admin access in the app
+
+**Not yet implemented.** Until it is, there is one kind of admin, added in SQL.
+
+Three kinds of admin. Only an account can be one, never a guest:
+
+| | Read, copy and rotate the host code in the app | Everything else an admin can do (hosts and their emails, notices, audit log, staff access, QA accounts; the devtools admin page) | Grant and remove app admins | Made by |
+|---|---|---|---|---|
+| **App admin** | Yes | No | No | A grantor, in the app |
+| **Full admin** (every admin today) | Yes | Yes | No | The owner, in SQL |
+| **Grantor** | Yes | Yes | Yes | The owner, in SQL: a full admin the owner has marked |
+
+- **The server decides.** For an app admin, every other admin request gets the answer of a page that doesn't exist, and devtools says "Can't sign in as an admin here." A new admin request is for full admins unless it says otherwise.
+- **Nobody becomes a full admin or a grantor in the app.** A stolen grantor's phone can add app admins, which the owner can remove; it can't add grantors.
+- **Granting:** the grantor types the account's exact email (case ignored). The app shows that account's **name and the date it was created**, and the grantor confirms it's the right person. Emails are never confirmed, so anyone could have registered that address: the check is the safeguard. The grant goes to the account that was shown, even if the email changes hands before the confirmation.
+- **It takes effect at once.** Nothing is sent; the grantor tells the person. Their **Admin** row is on Home the next time it loads.
+- **Removing:** any grantor can remove any app admin, whoever added them. It takes effect at their next admin request. Full admins and grantors can be removed only in SQL, so grantors can't remove one another or themselves.
+- **Removing doesn't rotate the code or take away host access.** The person may have seen the current code, or used it to become a host. After a removal the app offers **Rotate now**; host access is removed on the devtools admin page.
+- **An app admin can hand out hosting.** That's the point of the code, and it means an app admin can make themselves a host.
+- **A grantor the owner unmarks** can no longer grant or remove. The app admins they added stay.
+- **Deleting an account** ends its admin access. App admins it added stay, shown as added by a deleted account.
+- **Every grant and removal is recorded** in the audit log (who, whom, when), and each grant alerts the owner, as staff access does. A grant nobody recognizes means a grantor's account is compromised. Emails are never logged or put in the audit log.
+- **Looking up an email** is for grantors only and has the admin rate limit, so it can't be used to find out who has an account.
+- Each environment has its own admins.
 
 ### Host access belongs to the player
 
@@ -110,6 +136,26 @@ This is not the "one shared password" rejected on 2026-11-09 (option C there): t
 | B. Code only in the app | Smallest addition | A leaked code still needs the laptop to kill |
 | C. Keep everything in devtools | No new public screen | Needs a laptop to invite anyone |
 
+### Decisions (2026-11-30)
+
+**What a granted admin gets: the app screen only** (owner's choice). Granting reverses "only the owner adds admins" for this level alone.
+
+| Option | For | Against |
+|---|---|---|
+| **A. App screen only (chosen)** | Least access that does the job: handing out the code | Admin checks need two levels |
+| B. Full admin | Smallest build | Everyone granted sees hosts' emails, can post notices to every player, and can open a player's data |
+| C. Chosen per person | Flexible | One wrong tap gives B |
+
+**Who may grant: admins the owner marks in SQL** (owner's choice). Rejected: grantors making grantors in the app, because the circle could grow without the owner.
+
+**How the person is picked: type the email, then check the name and creation date** (owner's choice).
+
+| Option | For | Against |
+|---|---|---|
+| **A. Email, then check (chosen)** | Works at a distance; nothing for the person to do | Relies on the grantor noticing a wrong account |
+| B. One-use invite code | A squatted email can't matter | One more screen; goes to whoever holds the code |
+| C. Pick from the hosts | No typing | Puts hosts' emails in the app |
+
 ### Staying unlisted
 
 - Every page asks search engines not to index it.
@@ -124,6 +170,8 @@ This is not the "one shared password" rejected on 2026-11-09 (option C there): t
 
 ## Out of scope
 
+- Making full admins or grantors anywhere but SQL
+- Admin access that expires on its own, or a limit on how many app admins there are
 - The hosts list, notes and Remove in the web app (they stay on the devtools admin page)
 - Several codes at once, or a code per invitee
 - Changing the 45-minute period without a release

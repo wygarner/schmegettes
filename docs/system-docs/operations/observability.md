@@ -104,6 +104,7 @@ One rule group per environment (`schmegettes-staging`, `schmegettes-production`)
 | Server errors | 5xx responses plus `ERROR` log lines from api and game in 10 minutes exceed `server_error_threshold` | 5 (2026-11-25, starting value) |
 | Live game broken | Any room crash or stuck phase in 5 minutes | > 0 |
 | Client errors | Faro exceptions in 15 minutes exceed `client_error_threshold` | 20 (2026-11-25, starting value) |
+| App admin added | The api logs "app admin added" ([logging-conventions.md §6](./logging-conventions.md#6-security-events)); one alert instance per request | > 0 in 10 minutes |
 | Deploy verification failed | Not a Grafana rule: GitHub emails the failed deploy workflow to Wyatt, and the deploy command writes a `failed` annotation. A deploy run by hand shows the failure in the operator's terminal | — |
 
 **Tuning.** After a week of production traffic, set both thresholds from the baseline (in `ops/grafana/variables.tf`) and update the table with the number and date.

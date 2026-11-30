@@ -23,6 +23,15 @@ The `env` label is in every alert email's subject (`env=production` or `env=stag
 4. **The last deploy annotation** on the dashboard. If the problem started at a deploy, roll back (below) before debugging.
 5. **Supabase status** (status.supabase.com) and the project's dashboard for that environment: database health, connection count, Auth errors.
 
+## An app admin nobody recognizes
+
+An "App admin added" alert you weren't expecting means a grantor's account or phone is in someone else's hands. In that environment:
+
+1. In `private.audit_log` (or `scripts/staff-access.mjs --env … audit`), find the `app_admin_added` rows: `actor` is the grantor, `subject_id` the account they added.
+2. Unmark the grantor ([operator-scripts.md](./operator-scripts.md#grantors-and-app-admins)), and reset their password ([operator-scripts.md](./operator-scripts.md#resetting-a-password)).
+3. Remove the app admins they added, in the app as another grantor or in SQL.
+4. **Rotate now**, and check the hosts list on the devtools Admin page for anyone who used the old code.
+
 ## Rolling back
 
 [release-strategy.md, "Rollback"](./release-strategy.md#rollback). A code rollback doesn't undo migrations, which are additive.

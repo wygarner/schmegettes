@@ -1,6 +1,6 @@
 # Private Access
 
-Built in `supabase/migrations/*_private_access.sql` (codes, hosts, and the checks in `create_room` and `start_game`) and `*_host_code_rotation.sql` (the rotating code, the admin list, the admin functions), `api/internal/hostaccess`, `api/internal/admin`, and `api/internal/ratelimit`, `game/internal/room` (Start and Rematch), `web/src/pages/HostCodeSheet.tsx`, `devtools/src/admin/` (the admin page), and `web/src/pages/Admin.tsx` with `*_caller_is_admin.sql` (the [admin screen in the app](#admin-screen-in-the-app)).
+Built in `supabase/migrations/*_private_access.sql` (codes, hosts, and the checks in `create_room` and `start_game`) and `*_host_code_rotation.sql` (the rotating code, the admin list, the admin functions), `api/internal/hostaccess`, `api/internal/admin`, and `api/internal/ratelimit`, `game/internal/room` (Start and Rematch), `web/src/pages/HostCodeSheet.tsx`, `devtools/src/admin/` (the admin page), `web/src/pages/Admin.tsx` with `*_caller_is_admin.sql` (the [admin screen in the app](#admin-screen-in-the-app)), and `web/src/pages/AppAdmins.tsx` with `*_app_admins.sql` and `api/internal/admin/app_admins.go` ([granting it](#granting-admin-access-in-the-app)).
 
 ## Why
 
@@ -41,7 +41,7 @@ Our clues come from a dataset we can use only privately ([clue catalog](../clue-
 
 ### Admin page (devtools)
 
-- **Who:** only accounts on the environment's **admin list**. Guests are never admins, and signing up doesn't make anyone one. The owner adds the first admin once per environment in the Supabase SQL editor.
+- **Who:** only full admins: accounts on the environment's **admin list**. Guests are never admins, and signing up doesn't make anyone one. The owner adds the first admin once per environment in the Supabase SQL editor.
 - **Where:** a page in devtools, which runs only on the admin's own computer and is never deployed. The page picks an environment (local, staging, production) and the admin signs in with their Schmegettes email and password for that environment. No database password or service key is ever on the computer.
 - **What it shows and does:**
   - The current code, how long until it rotates, and **Rotate now**.
@@ -53,7 +53,7 @@ Our clues come from a dataset we can use only privately ([clue catalog](../clue-
 
 The admin page needs a laptop with devtools. The admin screen is the part of it an admin needs away from one: the code.
 
-- **Who:** the same admin list, signed in to the web app with their account, on the environment that app runs on (staging's app shows staging's code). Guests and every other account never see it.
+- **Who:** admins of any [level](#granting-admin-access-in-the-app), signed in to the web app with their account, on the environment that app runs on (staging's app shows staging's code). Guests and every other account never see it.
 - **Where:** an **Admin** row on Home, under Stats, shown only to an admin. It opens `/admin`. Anyone else who opens `/admin` sees Home, as for a page that doesn't exist.
 - **What it shows and does:**
   - The current host code, **hidden until tapped**: the admin's phone may be the host device, mirrored to the TV, and a code on the TV is a code for the whole room. **Show** reveals it; leaving the screen hides it again.
@@ -61,11 +61,9 @@ The admin page needs a laptop with devtools. The admin screen is the part of it 
   - When it changes, and until when the previous code still works, as on the admin page.
   - **Rotate now**, with the same confirmation and effect as on the admin page.
 - **Not here:** the hosts list, notes, Remove, and service notices. They stay on the devtools admin page.
-- It uses the same admin API and the same checks as the admin page. The api surface doesn't change; only the web app gains a screen.
+- It uses the same admin API as the admin page.
 
 ### Granting admin access in the app
-
-**Not yet implemented.** Until it is, there is one kind of admin, added in SQL.
 
 Three kinds of admin. Only an account can be one, never a guest:
 

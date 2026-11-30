@@ -1,6 +1,6 @@
 # Operator Scripts
 
-**Source of truth:** `scripts/staff-access.mjs`, `scripts/qa-accounts.mjs`, `api/internal/staffaccess/`, `api/internal/admin/`, `supabase/migrations/20261121143107_audit_and_staff_access.sql`, `supabase/migrations/20261121161615_qa_accounts.sql`, `.github/workflows/load-clues.yml`, `.github/workflows/rate-clues.yml`, `scripts/deploy.mjs`, `.github/workflows/deploy.yml`, `scripts/history-scan.sh`
+**Source of truth:** `scripts/staff-access.mjs`, `scripts/qa-accounts.mjs`, `api/internal/staffaccess/`, `api/internal/admin/`, `supabase/migrations/20261121143107_audit_and_staff_access.sql`, `supabase/migrations/20261121161615_qa_accounts.sql`, `supabase/migrations/20261130220000_app_admins.sql`, `.github/workflows/load-clues.yml`, `.github/workflows/rate-clues.yml`, `scripts/deploy.mjs`, `.github/workflows/deploy.yml`, `scripts/history-scan.sh`
 
 Every way a person reaches production data outside the game itself: what each one does, who may run it, and what it logs and audits. If it isn't listed here, don't do it in production. The audit log is described in [data-and-isolation.md](../architecture/data-and-isolation.md), "Audit log and staff access"; the log lines in [logging-conventions.md](./logging-conventions.md), "Security events".
 
@@ -16,6 +16,8 @@ Every way a person reaches production data outside the game itself: what each on
 | Run the guest cleanup by hand | SQL editor: `select private.delete_unused_guests();` (it runs daily on its own) | The admin; staging first | Database log `guests deleted: N` | `guests_deleted` with the count |
 | Provision or clean dedicated QA accounts | `scripts/qa-accounts.mjs` (below) | The admin; staging before production | `INFO` "qa accounts marked", "qa cleanup" (counts only) | `qa_account_marked`, `qa_cleanup` |
 | Host code, hosts, host notes | devtools **Admin** page | The admin | `INFO` "host code rotated", "host access removed", "host note updated" | `host_code_rotated`, `host_access_removed` |
+| Add or remove an app admin | The app, `/admin/people` | A grantor | `WARN` "app admin added" (alerts the owner), `INFO` "app admin removed" | `app_admin_added`, `app_admin_removed` |
+| Mark or unmark a grantor | SQL editor (below) | The owner | — | — |
 | Load clue seasons | `load-clues.yml` (Actions, `workflow_dispatch`), worker `import-clues` as the owner | Anyone with write access to the repo; production only from the `production` branch | Worker job lines | — (catalog only, no player data) |
 | Rate clue difficulty | `rate-clues.yml` (Actions), worker `rate-clues` as the owner | Same as above | Worker job lines | — (catalog only) |
 | Deploy, migrate, verify | `scripts/deploy.mjs` (`mise run deploy`), from `deploy.yml` or by hand ([deployment.md](./deployment.md#deploying-without-actions)), as the owner for migrations | The deploy workflows, or Wyatt Garner when Actions can't; never `supabase db push` or `flyctl deploy` typed by hand, and never an implementation agent | Workflow logs or the operator's terminal (secrets redacted) | — |
@@ -55,6 +57,17 @@ node scripts/qa-accounts.mjs --env production cleanup --apply --yes
 ```
 
 Cleanup is enforced in SQL: it refuses a room or game containing any non-QA participant and never deletes the QA accounts. Full operating and production rules are in [agent-qa.md](../quality/agent-qa.md).
+
+## Grantors and app admins
+
+A grantor is a full admin the owner has marked; only they can give an account the app's Admin screen ([private access](../../product-docs/features/private-access/feature-brief.md#granting-admin-access-in-the-app)). Nobody is a grantor until this is run in that environment's SQL editor:
+
+```sql
+update private.admins set can_grant = true   -- false to unmark
+where user_id = (select id from auth.users where email = lower('you@example.com') and not is_anonymous);
+```
+
+It takes effect at their next request. Unmarking leaves the app admins they added; remove one in the app as another grantor, or in SQL: `delete from private.app_admins where user_id = '<user id>';` (not audited).
 
 ## Resetting a password
 

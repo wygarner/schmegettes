@@ -126,3 +126,6 @@ In the implementation PR:
 1. **The account name is saved when Join is tapped, even if the join is refused.** The docs say "the name it joins with". Otherwise a refused join leaves the account with no name and no later prompt.
 2. **A reload on the name step loses the account-name prompt.** A new account reloaded there stays unnamed until the player sets a name on the Account page. Rare, so it's accepted.
 3. **After one game, the step is skipped until that room closes.** A finished game's room goes back to open, so its guests still count as in a lobby if they join another host's room. Intended by the brief's skip rule: signing in would give up that seat. When the same host opens a new room, the old one closes and the step shows.
+
+## Branch
+`enhancement/GH-365-join-account-step`, from and into `develop`

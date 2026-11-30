@@ -46,7 +46,7 @@ The deploy settings below (owner URLs, Fly and Vercel values, `VITE_*`, `GAME_SO
 
 | Name | Kind | Location | Used by |
 |---|---|---|---|
-| `PROD_SUPABASE_DB_OWNER_URL` | secret | GitHub Environment `production` | the deploy command's migrations; `load-clues.yml`; `rate-clues.yml` |
+| `PROD_SUPABASE_DB_OWNER_URL` | secret | GitHub Environment `production` | the deploy command's migrations; `load-clues.yml`; `rate-clues.yml`; `publish-whats-new.yml` |
 | `STAGING_SUPABASE_DB_OWNER_URL` | secret | GitHub Environment `staging` | the deploy command's migrations; `load-clues.yml`; `rate-clues.yml` |
 | `FLY_API_TOKEN_API`, `FLY_API_TOKEN_GAME` | secrets | GitHub Environments `staging` and `production`, each with that environment's per-app deploy token (`fly tokens create deploy -a {app}`) | The deploy command |
 | `VERCEL_TOKEN` | secret | GitHub Environments `staging` and `production` | The deploy command |
@@ -56,6 +56,9 @@ The deploy settings below (owner URLs, Fly and Vercel values, `VITE_*`, `GAME_SO
 | `GAME_SOCKET_ORIGIN` | variable (public) | GitHub Environments: `wss://schmegettes-game-{staging,prod}.fly.dev` | The deploy command, the web CSP's `connect-src` |
 | `E2E_HOST_EMAIL` | variable (not secret) | GitHub Environment `staging` (**not set yet**): the E2E host account ([testing-strategy.md](../engineering/testing-strategy.md#6-end-to-end)) | `e2e.yml` |
 | `E2E_HOST_PASSWORD` | secret | GitHub Environment `staging` (**not set yet**) | `e2e.yml` |
+| `SMOKE_HOST_EMAIL`, `SMOKE_PLAYER_EMAIL` | variables (not secret) | GitHub Environment `production` (**not set yet**): QA Host and QA 1 ([agent-qa.md](../quality/agent-qa.md#accounts)) | `smoke-prod.yml` |
+| `SMOKE_HOST_PASSWORD`, `SMOKE_PLAYER_PASSWORD` | secrets | GitHub Environment `production` (**not set yet**): those accounts' passwords, also in the password manager | `smoke-prod.yml` |
+| `GRAFANA_READ_TOKEN` | secret | GitHub Environments `staging` and `production` (**not set yet**): a Viewer service account's token | `release-health.yml` |
 | `VITE_ENV` | build value (not secret) | Set by the deploy command to the environment name; unset locally. `staging` allows E2E mode; any other value compiles it out | web build |
 | `WEB_VERSION_URL`, `API_VERSION_URL`, `GAME_VERSION_URL` | variables (not secret) | GitHub Environments `staging` / `production`: the web `/version.json` (primary domain) and the api and game `/version` URLs | The deploy command's deployed-commit check |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, `VITE_FARO_URL`, `GRAFANA_URL` | variables | GitHub Environments `staging` and `production` | The deploy command (Fly telemetry secrets, the web build and CSP, the deploy annotation) |
@@ -82,6 +85,8 @@ A secret found by a scan (`ci.yml`'s gitleaks job, GitHub secret scanning, or `s
 | `ANTHROPIC_API_KEY`, `STAGING_ANTHROPIC_API_KEY`, `PROD_ANTHROPIC_API_KEY` | Create a new key in the Anthropic console, update the secret where that key is kept (`worker/.env`, the GitHub Environment, or the repo secret), then revoke the old key. |
 | `OTEL_EXPORTER_OTLP_HEADERS` | Create a new access-policy token (`metrics:write`, `logs:write`, `traces:write`) in the Grafana Cloud stack, update the GitHub Environment secret in both environments and the password-manager copies, deploy api and game (the deploy stages the new value), then delete the old token. |
 | `GRAFANA_ANNOTATION_TOKEN` | Add a new token to the annotations service account, update both GitHub Environment secrets and the password-manager copies, then delete the old token. |
+| `GRAFANA_READ_TOKEN` | Add a new token to the Viewer service account, update the secret in both environments, run `release-health.yml`, then delete the old token. |
+| `SMOKE_HOST_PASSWORD`, `SMOKE_PLAYER_PASSWORD` | Change the password on that QA account's Account page, update the secret and the password manager, run `smoke-prod.yml`. |
 | `GRAFANA_TF_TOKEN`, `GRAFANA_SM_TOKEN` | Create a new token (Terraform service account; Synthetic Monitoring config), update the `grafana` environment secret, run Grafana apply on `develop`, then delete the old token. |
 | `TF_STATE_ACCESS_KEY_ID`, `TF_STATE_SECRET_ACCESS_KEY` | In the staging Supabase project, create a new S3 access key (Storage → S3 Connection), update both `grafana` environment secrets, run Grafana apply, then revoke the old key. |
 | `ALERT_EMAIL` | Update the `grafana` environment secret and run Grafana apply. Send the contact point's test (observability.md, "Test alert"). |
@@ -100,7 +105,7 @@ Setup, step by step: [observability.md §1](../operations/observability.md#1-set
 
 - **Shipping credentials:** `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS`, runtime config for api and game. The deploy command stages them as Fly secrets from the GitHub Environment, passing values on stdin, never in arguments or logs.
 - **The Faro collector URL** (`VITE_FARO_URL`): public-safe by design and bundled into `web`.
-- **Operator and CI tokens:** not app config. `GRAFANA_ANNOTATION_TOKEN` (annotations only) lives in the `staging` and `production` environments for the deploy command. The Terraform values live only in the protected GitHub Environment **`grafana`**, whose deployment branches are `develop` only, so only `grafana.yml`'s apply job on `develop` can read them:
+- **Operator and CI tokens:** not app config. `GRAFANA_ANNOTATION_TOKEN` (annotations only) lives in the `staging` and `production` environments for the deploy command, and `GRAFANA_READ_TOKEN` (Viewer) in both for `release-health.yml`. The Terraform values live only in the protected GitHub Environment **`grafana`**, whose deployment branches are `develop` only, so only `grafana.yml`'s apply job on `develop` can read them:
 
 | Name | Kind | Used by |
 |---|---|---|

@@ -1,6 +1,6 @@
 # Observability
 
-**Source of truth:** `golib/telemetry/`, `golib/logging/`, `game/internal/room/telemetry.go`, `game/internal/socket/socket.go`, `api/cmd/api/routes.go`, `web/src/lib/faro.ts`, `scripts/deploy.mjs`, `ops/grafana/`, `.github/workflows/grafana.yml`, `.github/workflows/grafana-check.yml`
+**Source of truth:** `golib/telemetry/`, `golib/logging/`, `game/internal/room/telemetry.go`, `game/internal/socket/socket.go`, `api/cmd/api/routes.go`, `web/src/lib/faro.ts`, `scripts/deploy.mjs`, `scripts/release-health.mjs`, `ops/grafana/`, `.github/workflows/grafana.yml`, `.github/workflows/grafana-check.yml`, `.github/workflows/release-health.yml`
 
 How Schmegettes knows it is broken before the players say so: what each service sends to Grafana Cloud, the alert rules and where they go, the "tonight" dashboard, and how to set it all up on a new stack. What to do when an alert arrives: [incident-response.md](./incident-response.md).
 
@@ -13,6 +13,7 @@ Every deployment, including a fork, uses its own dedicated Grafana Cloud stack (
    - an access-policy token with `metrics:write`, `logs:write` and `traces:write`, for OTLP. The header value is `Authorization=Basic%20<base64 of instance-id:token>`;
    - a service account with the Editor role and a token, for Terraform;
    - a service account limited to annotations (`annotations:write`), and a token, for the deploy command;
+   - a service account with the Viewer role and a token (`GRAFANA_READ_TOKEN`), for the release health check;
    - a Synthetic Monitoring access token.
 3. **Faro.** Create a Frontend Observability app named `schmegettes-web`, one per stack (environments are told apart by `app_environment`). Copy its collector URL.
 4. **Terraform state.** In the **staging** Supabase project, create a private Storage bucket (for example `terraform-state`) and an S3 access key pair (Storage → S3 Connection → Access keys). Note the S3 endpoint (`https://<project-ref>.storage.supabase.co/storage/v1/s3`) and the project's region. The state holds the alert email address, so the bucket stays private. An S3 access key can read and write every bucket in that project, bypassing RLS, which is why it lives only in the protected `grafana` environment. (HCP Terraform was the plan, but its sign-up couldn't create an organization, 2026-11-25.)
@@ -26,6 +27,7 @@ Every deployment, including a fork, uses its own dedicated Grafana Cloud stack (
 | `VITE_FARO_URL` | variable (public) | Environments `staging`, `production` | The Faro collector URL (step 3) |
 | `GRAFANA_URL` | variable | Environments `staging`, `production`, `grafana` | The stack's Grafana URL |
 | `GRAFANA_ANNOTATION_TOKEN` | secret | Environments `staging`, `production` | The annotations-only token |
+| `GRAFANA_READ_TOKEN` | secret | Environments `staging`, `production` | The Viewer token |
 | `GRAFANA_TF_TOKEN` | secret | Environment `grafana` | The Terraform service-account token |
 | `GRAFANA_SM_TOKEN` | secret | Environment `grafana` | The Synthetic Monitoring token |
 | `GRAFANA_SM_URL` | variable | Environment `grafana` | The Synthetic Monitoring API URL |
@@ -106,7 +108,9 @@ One rule group per environment (`schmegettes-staging`, `schmegettes-production`)
 | Client errors | Faro exceptions in 15 minutes exceed `client_error_threshold` | 20 (2026-11-25, starting value) |
 | Deploy verification failed | Not a Grafana rule: GitHub emails the failed deploy workflow to Wyatt, and the deploy command writes a `failed` annotation. A deploy run by hand shows the failure in the operator's terminal | — |
 
-**Tuning.** After a week of production traffic, set both thresholds from the baseline (in `ops/grafana/variables.tf`) and update the table with the number and date.
+**Tuning.** After a week of production traffic, set both thresholds from the baseline (in `ops/grafana/health.json`) and update the table with the number and date.
+
+**Release health check.** `scripts/release-health.mjs` (`release-health.yml`, run after each production deploy) checks the alert rules' states, uptime, server errors, room crashes and stuck phases, and client errors since the deploy annotation. It and the alert rules read the same queries and thresholds from `ops/grafana/health.json`: change them there only. It counts over the whole window since the deploy (at least 15 minutes), where the rules count over 5 to 15 minutes, so a long window is stricter. It finds the stack's data sources by type, exits 1 when a check fails, and 2 ("health unknown") when Grafana can't be asked.
 
 ## 5. Routing
 

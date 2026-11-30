@@ -1,0 +1,66 @@
+name: Smoke (production)
+
+# The production smoke (e2e/tests/smoke.spec.ts): the QA accounts sign in, make a room, and meet
+# in its lobby. No game is started (docs/system-docs/quality/agent-qa.md, "Production rules").
+# Run after a production deploy, on the production branch:
+#   gh workflow run smoke-prod.yml --ref production
+# docs/system-docs/operations/release-strategy.md, step 5. Set-up: "One-time setup" there.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One room of QA Host's at a time.
+  group: smoke-production
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Smoke (production)
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: node bun
+      - run: bun install --frozen-lockfile
+      - run: bun run --cwd e2e install-browser
+      - name: Check the QA accounts are configured
+        env:
+          SMOKE_HOST_EMAIL: ${{ vars.SMOKE_HOST_EMAIL }}
+          SMOKE_HOST_PASSWORD: ${{ secrets.SMOKE_HOST_PASSWORD }}
+          SMOKE_PLAYER_EMAIL: ${{ vars.SMOKE_PLAYER_EMAIL }}
+          SMOKE_PLAYER_PASSWORD: ${{ secrets.SMOKE_PLAYER_PASSWORD }}
+        run: |
+          missing=""
+          for name in SMOKE_HOST_EMAIL SMOKE_HOST_PASSWORD SMOKE_PLAYER_EMAIL SMOKE_PLAYER_PASSWORD; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing from the production environment:$missing. QA accounts: docs/system-docs/quality/agent-qa.md, Accounts."
+            exit 1
+          fi
+      - name: Smoke
+        env:
+          SMOKE_BASE_URL: https://schmegettes.app
+          SMOKE_HOST_EMAIL: ${{ vars.SMOKE_HOST_EMAIL }}
+          SMOKE_HOST_PASSWORD: ${{ secrets.SMOKE_HOST_PASSWORD }}
+          SMOKE_PLAYER_EMAIL: ${{ vars.SMOKE_PLAYER_EMAIL }}
+          SMOKE_PLAYER_PASSWORD: ${{ secrets.SMOKE_PLAYER_PASSWORD }}
+        run: bun run --cwd e2e test:smoke
+      # Screenshots only: the repository is public, and Playwright's HTML report and page snapshots
+      # hold what was typed. The run log above has the failure.
+      - name: Upload the screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smoke-report
+          path: e2e/test-results/**/*.png
+          if-no-files-found: ignore
+          retention-days: 14

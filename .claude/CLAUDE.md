@@ -19,4 +19,5 @@ Operate only inside this repository (`~/schmegettes/`) and its worktrees (`~/sch
 - Every new table gets RLS, explicit grants, and a test in `supabase/tests/`.
 - Run targeted tests for what you touched. Never run a full suite locally; CI does that on every PR into `develop`.
 - Never create, edit, label, or close task issues. GitHub Actions own every issue write; reading issues with `gh` is fine.
+- Releases and hotfixes: when Wyatt asks in chat for a release, Claude may push `releases/X.Y.Z`, `releases/X.Y.Z-signoff` and `hotfix/X.Y.Z-*` branches, open their PRs to `production`, and merge them as merge commits once Wyatt has said "go" for that release in the same chat and verification has passed. The go-ahead covers that one release only.
 - Never put secrets in `.claude/settings*.json`, commits, or logs. Approvals for commands that carry a token go in `.claude/settings.local.json` (git-ignored); better, the token comes from the environment.

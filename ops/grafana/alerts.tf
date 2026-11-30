@@ -10,6 +10,10 @@ locals {
 
   prom = { uid = var.prometheus_datasource_uid }
   loki = { uid = var.loki_datasource_uid }
+
+  # Thresholds and the queries the release health check also runs (scripts/release-health.mjs).
+  # Each query has $env and $window placeholders.
+  health = jsondecode(file("${path.module}/health.json"))
 }
 
 resource "grafana_rule_group" "schmegettes" {
@@ -68,7 +72,7 @@ resource "grafana_rule_group" "schmegettes" {
     for       = "0s"
     labels    = { env = each.key, kind = "server_errors" }
     annotations = {
-      summary     = "{{ $values.C }} server errors (5xx plus ERROR logs) in 10 minutes, above ${var.server_error_threshold}."
+      summary     = "{{ $values.C }} server errors (5xx plus ERROR logs) in 10 minutes, above ${local.health.thresholds.server_error_threshold}."
       runbook_url = "docs/system-docs/operations/incident-response.md"
     }
     no_data_state  = "OK"
@@ -84,7 +88,7 @@ resource "grafana_rule_group" "schmegettes" {
       model = jsonencode({
         refId   = "A"
         instant = true
-        expr    = "sum(increase(http_server_request_duration_seconds_count{deployment_environment=\"${each.key}\", http_response_status_code=~\"5..\"}[10m])) or vector(0)"
+        expr    = replace(replace(local.health.queries.server_http_5xx, "$env", each.key), "$window", "10m")
       })
     }
     data {
@@ -97,7 +101,7 @@ resource "grafana_rule_group" "schmegettes" {
       model = jsonencode({
         refId     = "B"
         queryType = "instant"
-        expr      = "sum(count_over_time({deployment_environment=\"${each.key}\", service_name=~\"api|game\"} | severity_text=\"ERROR\" [10m])) or vector(0)"
+        expr      = replace(replace(local.health.queries.server_error_logs, "$env", each.key), "$window", "10m")
       })
     }
     data {
@@ -120,7 +124,7 @@ resource "grafana_rule_group" "schmegettes" {
         refId      = "D"
         type       = "threshold"
         expression = "C"
-        conditions = [{ evaluator = { type = "gt", params = [var.server_error_threshold] } }]
+        conditions = [{ evaluator = { type = "gt", params = [local.health.thresholds.server_error_threshold] } }]
       })
     }
   }
@@ -148,7 +152,7 @@ resource "grafana_rule_group" "schmegettes" {
       model = jsonencode({
         refId   = "A"
         instant = true
-        expr    = "(sum(increase(schmegettes_rooms_crashed_total{deployment_environment=\"${each.key}\"}[5m])) or vector(0)) + (sum(increase(schmegettes_phase_stuck_total{deployment_environment=\"${each.key}\"}[5m])) or vector(0))"
+        expr    = replace(replace(local.health.queries.live_game, "$env", each.key), "$window", "5m")
       })
     }
     data {
@@ -174,7 +178,7 @@ resource "grafana_rule_group" "schmegettes" {
     for       = "0s"
     labels    = { env = each.key, kind = "client_errors" }
     annotations = {
-      summary     = "{{ $values.A }} web errors in 15 minutes, above ${var.client_error_threshold}. Check Frontend Observability for the release and page."
+      summary     = "{{ $values.A }} web errors in 15 minutes, above ${local.health.thresholds.client_error_threshold}. Check Frontend Observability for the release and page."
       runbook_url = "docs/system-docs/operations/incident-response.md"
     }
     no_data_state  = "OK"
@@ -190,7 +194,7 @@ resource "grafana_rule_group" "schmegettes" {
       model = jsonencode({
         refId     = "A"
         queryType = "instant"
-        expr      = "sum(count_over_time({app_name=\"schmegettes-web\", kind=\"exception\"} | logfmt | app_environment=\"${each.key}\" [15m])) or vector(0)"
+        expr      = replace(replace(local.health.queries.client_exceptions, "$env", each.key), "$window", "15m")
       })
     }
     data {
@@ -204,7 +208,7 @@ resource "grafana_rule_group" "schmegettes" {
         refId      = "B"
         type       = "threshold"
         expression = "A"
-        conditions = [{ evaluator = { type = "gt", params = [var.client_error_threshold] } }]
+        conditions = [{ evaluator = { type = "gt", params = [local.health.thresholds.client_error_threshold] } }]
       })
     }
   }

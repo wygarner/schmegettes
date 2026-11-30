@@ -1,0 +1,12 @@
+{
+  "thresholds": {
+    "server_error_threshold": 5,
+    "client_error_threshold": 20
+  },
+  "queries": {
+    "server_http_5xx": "sum(increase(http_server_request_duration_seconds_count{deployment_environment=\"$env\", http_response_status_code=~\"5..\"}[$window])) or vector(0)",
+    "server_error_logs": "sum(count_over_time({deployment_environment=\"$env\", service_name=~\"api|game\"} | severity_text=\"ERROR\" [$window])) or vector(0)",
+    "client_exceptions": "sum(count_over_time({app_name=\"schmegettes-web\", kind=\"exception\"} | logfmt | app_environment=\"$env\" [$window])) or vector(0)",
+    "live_game": "(sum(increase(schmegettes_rooms_crashed_total{deployment_environment=\"$env\"}[$window])) or vector(0)) + (sum(increase(schmegettes_phase_stuck_total{deployment_environment=\"$env\"}[$window])) or vector(0))"
+  }
+}

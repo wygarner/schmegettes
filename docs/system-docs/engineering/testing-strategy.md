@@ -12,6 +12,7 @@ What each kind of test covers, where it runs, and the rules for new code. Tests 
 | Database | RLS policies, grants, and database functions against a real throwaway database | pgTAP via `supabase test db` (`supabase/tests/*.test.sql`) | Locally when `supabase/` changes; CI on each PR that touches `supabase/` |
 | Contract | The shared schemas and that generated code matches them | `shared/test/schemas.test.ts`; the CI check that `mise run gen` leaves no diff; `api/internal/rooms/handler_test.go` validates responses against the OpenAPI copy | CI on each PR |
 | End-to-end | The critical path in a browser against a deployed environment: sign in, create room, join by code, buzz, judge, override, reload, Final, finish a game | Playwright (`e2e/`; see "End-to-end" below) | Release verification only, against staging ([release-strategy.md](../operations/release-strategy.md)) |
+| Production smoke | Sign in, create room, join by code, in a browser against production with the QA accounts. No game is started | Playwright's `smoke` project (`e2e/tests/smoke.spec.ts`) | After each production deploy (`smoke-prod.yml`) |
 | Evals | LLM prompts and judge behaviour | `evals/`. **Not yet implemented** | CI, non-blocking |
 
 Agent QA (an agent driving the real app to confirm a change works) follows [agent-qa.md](../quality/agent-qa.md). Player-visible implementation PRs include its evidence record.
@@ -74,6 +75,8 @@ Locally, run only the tests for what you touched, with `mise run test:*`. CI run
 
 - Staging (release verification): `gh workflow run e2e.yml`. Reports and traces are uploaded as the `e2e-report` artifact on failure.
 - Locally, against `mise run dev`: `E2E_HOST_EMAIL=e2e-host@example.test E2E_HOST_PASSWORD=<any 8+ characters> E2E_HOST_CODE=DEVSTEST mise run test:e2e`. With `E2E_HOST_CODE` set, the first run creates the host account and gives it host access with the local code.
+
+- The production smoke (the `smoke` project, about 10 seconds; why it stops in the lobby: [agent-qa.md](../quality/agent-qa.md#production-rules)): `gh workflow run smoke-prod.yml --ref production`. Locally, against `mise run dev`, with local QA accounts in `SMOKE_HOST_EMAIL`, `SMOKE_HOST_PASSWORD`, `SMOKE_PLAYER_EMAIL` and `SMOKE_PLAYER_PASSWORD`: `bun run --cwd e2e test:smoke`. Leave a minute between runs, or the api's per-account read limit fails one. It keeps no trace, its upload on failure is screenshots only, and it sets the sign-in fields without `fill`, so a password is never in a file anyone can download.
 
 **The E2E host account** (staging, once, by hand). The suite never reads a host code or holds admin credentials; the host is a signed-in account that already has host access, which never expires.
 

@@ -52,20 +52,6 @@ variable "loki_datasource_uid" {
   default     = "grafanacloud-logs"
 }
 
-# Starting thresholds. Reset them from a week of production baseline and record the number
-# and date in observability.md ("Alert rules").
-variable "server_error_threshold" {
-  description = "5xx responses plus ERROR log lines per 10 minutes, per environment."
-  type        = number
-  default     = 5
-}
-
-variable "client_error_threshold" {
-  description = "Faro errors per 15 minutes, per environment."
-  type        = number
-  default     = 20
-}
-
 variable "test_alert_environments" {
   description = "Environments whose test alert is unpaused (observability.md, \"Test alert\")."
   type        = list(string)

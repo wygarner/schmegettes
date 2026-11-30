@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "playwright test --project=critical-path",
+    "test:smoke": "playwright test --project=smoke --reporter=list",
     "test:boot": "playwright test --project=boot",
     "install-browser": "playwright install --with-deps chromium",
     "typecheck": "tsc --noEmit -p tsconfig.json"

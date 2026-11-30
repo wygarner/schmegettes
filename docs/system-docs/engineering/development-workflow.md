@@ -100,6 +100,8 @@ Title: `[{Task Type}] GH-{N}: {brief description}`. Opening it moves the issue t
 
 **Merge `origin/develop` into the task branch before opening the PR.** GitHub returns no file list for a PR opened with conflicts, so the in-review transition would never fire.
 
+**Production config.** A task that adds a production secret or variable lists it in the PR body under "Production config". Wyatt sets it in staging and production before the PR merges. The release's internal notes say "set" for each one, and Claude checks the names exist with `gh secret list --env production` and `gh variable list --env production` (names only).
+
 ## Step 5 — Release
 
 See [release-strategy.md](../operations/release-strategy.md).
@@ -124,7 +126,10 @@ See [release-strategy.md](../operations/release-strategy.md).
 | `task-issue-transitions.yml` | PR opened / closed from a branch in this repository (fork PRs are skipped); manual (`issue`, `step`) | Spec merged → `status:in-progress`; spec closed unmerged → comment; implementation opened → `status:in-review`; merged → closed. |
 | `ci.yml` | PR into `develop` or `production`; weekly; manual | Path-filtered checks per package; `CI Complete` must pass before a PR merges. Docs/task-only PRs skip the package jobs. |
 | `deploy-staging.yml` | Push to `develop` (every merged PR, except docs-only: only `docs/`, `tasks/`, `releases/` or `.md` files); manual | Calls `deploy.yml` for staging: migrations (the release rehearsal), deploy, deployed-commit verification. |
-| `deploy-prod.yml` | Push to `production`; manual | Calls `deploy.yml` for production: migrations, deploy, deployed-commit verification. |
+| `deploy-prod.yml` | Push to `production`; manual | Calls `deploy.yml` for production: migrations, deploy, deployed-commit verification. No approval wait. |
+| `release-health.yml` | Manual (`environment`, `since`) | Asks Grafana whether the environment is healthy since its last deploy; fails on any failed check, or when health is unknown. |
+| `smoke-prod.yml` | Manual | The production smoke with the QA accounts (`e2e/tests/smoke.spec.ts`). |
+| `publish-whats-new.yml` | Push to `production` that changes `releases/*/metadata.md` | Posts What's new for each release marked `released: true`, once per version. |
 
 ## Issue labels
 

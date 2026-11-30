@@ -14,10 +14,10 @@ Who can reach each part of Schmegettes, how each part checks its caller, what ea
 | `worker` | Nobody: no inbound traffic | — | Postgres as `app_service`; the owner role only for `import-clues`, run from `load-clues.yml` (staging, production) or a developer machine (local). The queue loop is **not yet implemented** |
 | Supabase Auth | Anyone, with the public anon key | Supabase; anonymous sign-in and email/password sign-in are enabled; email confirmation is off and no email is ever sent | Issues the JWTs every other component trusts. A signed-in player's access token carries their email |
 | Supabase Data API (PostgREST) | **Any signed-in player**, with their own JWT | Supabase; the `public` schema is exposed (`supabase/config.toml`, `[api] schemas`) | Whatever the `authenticated` grants and RLS policies allow, including the `create_room` and `join_room` functions. See Known gaps |
-| Postgres | `api`, `game`, `worker` (as `app_service`); `deploy-prod.yml` and `load-clues.yml` (owner); the Data API | Role password; TLS | Everything, within each role's grants |
+| Postgres | `api`, `game`, `worker` (as `app_service`); `deploy-prod.yml`, `load-clues.yml` and `publish-whats-new.yml` (owner); the Data API | Role password; TLS | Everything, within each role's grants |
 | Redis | `game` only | Password in `REDIS_URL`, private network or TLS | Room fan-out. **Not yet implemented**: no service uses Redis |
-| CI (GitHub Actions) | Pushes and PRs to the repo | GitHub | Production credentials only inside the GitHub Environment `production` (`deploy-prod.yml`). Task-issue workflows use only the built-in `GITHUB_TOKEN` |
-| Agents (Claude) | The developer, in their checkout | `.claude/settings.json` allow / ask / deny rules | The local checkout. Denied: force-push, pushing to `production` or `develop`, `gh` commands that write issues or labels, reading `.env` files and `supabase/signing_keys.json`. Agents never write task issues |
+| CI (GitHub Actions) | Pushes and PRs to the repo | GitHub | Production credentials only inside the GitHub Environment `production` (`deploy-prod.yml`, `publish-whats-new.yml`, `release-health.yml`, `smoke-prod.yml`, and the clue workflows). Task-issue workflows use only the built-in `GITHUB_TOKEN` |
+| Agents (Claude) | The developer, in their checkout | `.claude/settings.json` allow / ask / deny rules | The local checkout. Denied: force-push, pushing to `production` or `develop`, `gh` commands that write issues or labels, reading `.env` files and `supabase/signing_keys.json`. Agents never write task issues. They merge to `production` only after Wyatt's "go" in chat for that release (`.claude/CLAUDE.md`) |
 
 **Merge tickets.** A guest moving into an account proves it owned the guest with a one-use merge ticket: 32 random bytes, stored only as a SHA-256 hash, valid 24 hours, spent in the same transaction as the move ([data-and-isolation.md](../architecture/data-and-isolation.md), "Account functions"). The client keeps it in `localStorage` until it's redeemed. Anyone holding it can only move that guest's history into their own account. Tickets are never logged.
 
@@ -33,7 +33,7 @@ Who can reach each part of Schmegettes, how each part checks its caller, what ea
 |---|---|---|
 | Anonymous player | Play and join by code. History is kept while the session lasts | Supabase Auth issues a JWT; services treat it as any other user |
 | Host | A player (guest or account) who entered the current host code: also create rooms, Start, Rematch | `public.hosts`, checked in `create_room()` and `start_game()` (and before a Rematch). Removing the row removes access |
-| Admin | An account (never a guest) listed in `private.admins`, set by the owner in SQL: reads the host code, rotates it, lists and removes hosts, edits host notes, reads the audit log, deletes an account on request, and takes time-limited staff access to one player, room, or game (section 4). Sees hosts' account emails | `private.require_admin()` in every admin function, checked on each call; the api's `/v1/admin/*` routes answer a missing page to everyone else, rate-limited. Used from devtools on the admin's own computer (CORS allows `http://localhost:5174`), and, for the host code and Rotate now only, from the web app's `/admin`, shown to an account only when `private.caller_is_admin()` says it's on the list. The allowlist is the boundary |
+| Admin | An account (never a guest) listed in `private.admins`, set by the owner in SQL: reads the host code, rotates it, lists and removes hosts, edits host notes, reads the audit log, deletes an account on request, and takes time-limited staff access to one player, room, or game (section 4). Sees hosts' account emails. Posts notices; What's new can also be posted by the release workflow (`publish-whats-new.yml`) through `private.release_post_whats_new`: owner only, once per version, audited with source `release` | `private.require_admin()` in every admin function, checked on each call; the api's `/v1/admin/*` routes answer a missing page to everyone else, rate-limited. Used from devtools on the admin's own computer (CORS allows `http://localhost:5174`), and, for the host code and Rotate now only, from the web app's `/admin`, shown to an account only when `private.caller_is_admin()` says it's on the list. The allowlist is the boundary |
 | Signed-in player | Same as anonymous, plus history, seen clues, and host access on every device they sign in on. Signs in with email and password | Supabase Auth issues the JWT (`is_anonymous: false`); account-only actions are refused for guests by `private.*` functions, which check both the token and `auth.users.is_anonymous` |
 
 Supabase Auth's Email provider is off and anonymous sign-ups are limited per IP: nobody signs in with email, and Schmegettes sends no email ([private access](../../product-docs/features/private-access/feature-brief.md)).
@@ -78,7 +78,7 @@ These are starting numbers, to be revised from a week of production logs (`"rate
 
 ### Staff access
 
-Owner-role access is for migrations and the clue import only. To look at a player's, room's or game's data in production, the admin runs `scripts/staff-access.mjs` ([operator-scripts.md](../operations/operator-scripts.md)): it creates a grant with a reason and a duration (default 1 hour, at most 8), then reads through the api, which returns only that subject in a fixed shape (no emails, password hashes or tokens) until the grant expires or is revoked. Each grant logs `WARN` "staff access granted", which alerts the admin, and the grant and every read are audited.
+Owner-role access is for migrations, the clue import, and the release's What's new (`publish-whats-new.yml`) only. To look at a player's, room's or game's data in production, the admin runs `scripts/staff-access.mjs` ([operator-scripts.md](../operations/operator-scripts.md)): it creates a grant with a reason and a duration (default 1 hour, at most 8), then reads through the api, which returns only that subject in a fixed shape (no emails, password hashes or tokens) until the grant expires or is revoked. Each grant logs `WARN` "staff access granted", which alerts the admin, and the grant and every read are audited.
 
 ## 5. Known gaps
 
@@ -169,12 +169,10 @@ Run by the maintainer, in order. `{repo}` is `gh repo view --json nameWithOwner 
    JSON
    done
    ```
-7. Protect the environments. `production`: the maintainer approves every run, and only the `production` branch may deploy. `staging`: only `develop` and `releases/*`:
+7. Protect the environments. `production`: only the `production` branch may deploy; there is no required reviewer, because the approval is Wyatt's go-ahead in chat before the merge ([release-strategy.md](../operations/release-strategy.md#process)). `staging`: only `develop` and `releases/*`:
    ```bash
-   me=$(gh api user -q .id)
-   gh api -X PUT repos/{repo}/environments/production --input - <<JSON
-   {"reviewers": [{"type": "User", "id": $me}],
-    "deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+   gh api -X PUT repos/{repo}/environments/production --input - <<'JSON'
+   {"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
    JSON
    gh api -X POST repos/{repo}/environments/production/deployment-branch-policies -f name=production -f type=branch
    gh api -X PUT repos/{repo}/environments/staging --input - <<'JSON'

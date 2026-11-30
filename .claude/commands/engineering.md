@@ -121,24 +121,25 @@ After the human merges: confirm the issue closed (`gh issue view {N} --json stat
 
 Follow `docs/system-docs/operations/release-strategy.md` exactly:
 
-1. `git fetch origin && node scripts/release-scope.cjs origin/production origin/develop`. Propose the version from the task types. Check `gh run list --branch develop --limit 5`: **do not continue on red.** Present scope and version; wait for approval.
-2. Cut `releases/X.Y.Z` from `origin/develop`, merge `origin/production` into it, write the four docs, open `[Release] X.Y.Z` to `production`.
-3. `gh pr checks --watch --fail-fast`; confirm staging migration rehearsal and smoke tests. Merge `origin/production` in again. **Wait for approval.**
-4. `gh pr merge --merge` (never squash).
-5. Confirm `deploy-prod.yml` passed for the merge commit, including "Verify deployed commit". No run → ask the human, then `gh workflow run deploy-prod.yml --ref production`.
-6. Confirm production health with the human.
-7. Only then: sign-off PR setting `released: true` and `release-date`, merged with `--merge`.
+Run it only when Wyatt asks in chat for a release. You may then push `releases/X.Y.Z`, `releases/X.Y.Z-signoff` and `hotfix/X.Y.Z-*` branches, open their PRs to `production`, and merge them as merge commits once Wyatt has said "go" for that release in the same chat and verification has passed. The go-ahead covers that one release only.
+
+1. `git fetch origin && node scripts/release-scope.cjs origin/production origin/develop`. Propose the version from the task types. Check `gh run list --branch develop --limit 5`: **do not continue on red.** Present the scope, the version and the checks to come.
+2. Cut `releases/X.Y.Z` from `origin/develop`, merge `origin/production` into it, write the four docs including the `whats-new` block (`node scripts/release-metadata.mjs check releases/X.Y.Z/metadata.md`), open `[Release] X.Y.Z` to `production`.
+3. `gh pr checks --watch --fail-fast`; confirm the staging migration rehearsal; `e2e.yml` passes on staging. Record the run ids in the internal notes.
+4. Post the summary in chat: scope, run ids, anything not checked, and production config with whether it is set (names only). **Wait for "go".** Merge `origin/production` in again, then `gh pr merge --merge` (never squash).
+5. Confirm `deploy-prod.yml` passed for the merge commit, including "Verify deployed commit". No run → `gh workflow run deploy-prod.yml --ref production`. Then `release-health.yml` and `smoke-prod.yml`, both with `--ref production`.
+6. Only if both pass: sign-off PR setting `released: true` and `release-date`, merged with `--merge`; `publish-whats-new.yml` posts What's new. If either fails, or health is unknown: no sign-off. Report the run links in chat; Wyatt decides between rollback and fix-forward.
 
 ---
 
 ## Constraints
 
 - No product decisions: flag them and recommend `/product`
-- Never skip human approval before implementation, merges, or releases
+- Never skip human approval before implementation, merges, or releases. For a release, the approval is Wyatt's "go" in the chat, for that release only
 - No nested branches; every task PR targets `develop`, and merges only with green CI
 - Never create, edit, label, or close task issues; GitHub Actions own every issue write
 - No separate completion PR: task folder deletion is the implementation PR's final commit
 - Never release from red CI; never squash a release or hotfix PR
-- Never mark a release released before production health is confirmed
+- Never mark a release released before `release-health.yml` and `smoke-prod.yml` pass on production
 - Never write or approve logs containing tokens, credentials, emails, or full payloads
 - Never run a full test suite locally; scope to what changed

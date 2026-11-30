@@ -1,0 +1,49 @@
+name: Release Health
+
+# Is an environment healthy since its last deploy? Asks Grafana (scripts/release-health.mjs)
+# for firing alerts, uptime, server errors, room crashes and stuck phases, and client errors.
+# Run after a production deploy, on the production branch:
+#   gh workflow run release-health.yml --ref production
+# docs/system-docs/operations/release-strategy.md, step 5. Set-up: "One-time setup" there.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to check
+        type: choice
+        options: [production, staging]
+        default: production
+      since:
+        description: Check from this ISO time (default, the latest deploy)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-health-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  health:
+    name: Health (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: node
+      # Exit 1: a check failed. Exit 2: "health unknown" (Grafana or its token). Neither is a pass.
+      - name: Check
+        shell: bash  # -eo pipefail, so a failed check fails the step despite tee
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          SINCE: ${{ inputs.since }}
+          GRAFANA_URL: ${{ vars.GRAFANA_URL }}
+          GRAFANA_READ_TOKEN: ${{ secrets.GRAFANA_READ_TOKEN }}
+        run: node scripts/release-health.mjs "$ENVIRONMENT" --since "$SINCE" | tee -a "$GITHUB_STEP_SUMMARY"

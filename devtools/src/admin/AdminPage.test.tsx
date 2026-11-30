@@ -266,6 +266,14 @@ describe("hosts", () => {
 });
 
 describe("notices", () => {
+  it("shows a notice a release posted as posted by Release", async () => {
+    const released = { ...notice, createdBy: "00000000-0000-0000-0000-000000000001" };
+    setup(fakeApi({ notices: vi.fn(async () => [released, { ...notice, id: "other" }]) }));
+    await signIn();
+    expect(await screen.findByText(/^Posted .* by Release · /)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`^Posted .* by ${notice.createdBy} · `))).toBeInTheDocument();
+  });
+
   it("shows title and body counters in the new notice form", async () => {
     setup(fakeApi());
     await signIn();

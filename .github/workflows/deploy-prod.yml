@@ -1,6 +1,8 @@
 name: Deploy Production
 
-# A merge to production deploys it: migrate, deploy api/game (Fly.io) and web (Vercel), verify.
+# A merge to production deploys it, with no approval wait: the go-ahead is given before the merge
+# (docs/system-docs/operations/release-strategy.md, step 4): migrate, deploy api/game (Fly.io) and
+# web (Vercel), verify.
 # The jobs live in deploy.yml; docs/system-docs/operations/deployment.md has the contract.
 on:
   push:

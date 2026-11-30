@@ -1,7 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// Two projects:
+// Three projects:
 // - critical-path: the release suite, against a deployed environment (E2E_BASE_URL).
+// - smoke: after a production deploy, with the QA accounts (SMOKE_BASE_URL).
 // - boot: CI's boot check, against `vite preview` of the production build (BOOT_BASE_URL).
 // Rules: docs/system-docs/engineering/testing-strategy.md.
 export default defineConfig({
@@ -31,6 +32,13 @@ export default defineConfig({
       testMatch: "critical-path.spec.ts",
       timeout: 10 * 60_000,
       use: { baseURL: process.env.E2E_BASE_URL ?? "http://localhost:5173" },
+    },
+    {
+      // No trace: it would record the QA passwords, and the repository's artifacts are public.
+      name: "smoke",
+      testMatch: "smoke.spec.ts",
+      timeout: 5 * 60_000,
+      use: { baseURL: process.env.SMOKE_BASE_URL ?? "http://localhost:5173", trace: "off" },
     },
     {
       name: "boot",

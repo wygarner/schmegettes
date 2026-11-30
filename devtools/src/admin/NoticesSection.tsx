@@ -5,6 +5,9 @@ import { NoticeBanner } from "../../../web/src/ui/NoticeBanner";
 import type { AdminApi, AdminNotice, NoticeInput, NoticePatch } from "./client";
 
 type Draft = { kind: NoticeInput["kind"]; title: string; body: string; link: string; startsAt: string; endsAt: string };
+/** private.release_actor(): notices a release posted itself, not an account. */
+const RELEASE_ACTOR = "00000000-0000-0000-0000-000000000001";
+const postedBy = (notice: AdminNotice) => (notice.createdBy === RELEASE_ACTOR ? "Release" : notice.createdBy);
 const emptyDraft = (): Draft => ({ kind: "incident", title: "", body: "", link: "", startsAt: "", endsAt: "" });
 
 function draftInput(draft: Draft): NoticeInput {
@@ -162,7 +165,7 @@ export function NoticesSection({
               <Text size="sm">revision {notice.revision}</Text>
             </Group>
             <Text size="sm" c="dimmed">
-              Posted {new Date(notice.createdAt).toLocaleString()} by {notice.createdBy} · {notice.history} history{" "}
+              Posted {new Date(notice.createdAt).toLocaleString()} by {postedBy(notice)} · {notice.history} history{" "}
               {notice.history === 1 ? "entry" : "entries"}
             </Text>
             {notice.statusPageSync === "failed" && (

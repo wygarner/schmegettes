@@ -25,8 +25,8 @@ The operator replaces the domain placeholder after provisioning. QA accounts nev
 | Change | Where | When |
 |---|---|---|
 | Any player-visible change (new feature, enhancement, bug fix with a UI or gameplay effect) | Local stack (`mise run dev`) | Before the implementation PR is marked ready; recorded on the PR |
-| Every release | Staging | Release verification, after the automated end-to-end suite |
-| Every production deploy | Production | Smoke only, within the production rules below |
+| Every release | Staging | Not agent QA: the automated end-to-end suite (`e2e.yml`) instead ([release-strategy.md](../operations/release-strategy.md#process)) |
+| Every production deploy | Production | `smoke-prod.yml`, within the production rules below |
 | Internal changes with no visible effect | — | Not required |
 
 ## Production rules
@@ -41,7 +41,9 @@ Use QA accounts only.
 | Play up to one clue | Use the owner role or staff access |
 | Leave the game and close the room | Write through the Supabase dashboard |
 
-If a check needs a forbidden action, stop and ask Wyatt. A production smoke must leave no open room and no finished game.
+If a check needs a forbidden action, stop and ask Wyatt. A production smoke must leave no finished or unfinished game, and no open room except a lobby that closes by itself within 30 minutes.
+
+`smoke-prod.yml` (`e2e/tests/smoke.spec.ts`) signs in QA Host and QA 1, creates a room, joins it, and leaves. It never starts a game: nothing closes a room with a game in it except the host being away for 30 minutes, which records the game as abandoned in both accounts' My games. QA Host's lobby closes 30 minutes after the run, or when QA Host next creates a room. The run checks, signed in as the QA accounts, that no game is in progress and no game was added to either account's history; it doesn't use `qa-accounts.mjs cleanup`, which needs an admin.
 
 ## Run locally
 
@@ -82,7 +84,7 @@ Cleanup deletes only games and rooms whose participants are all QA accounts. A g
 
 ## Evidence record
 
-Post this on the implementation PR, or in a release's internal notes:
+Post this on the implementation PR:
 
 ```markdown
 ### QA: {pass | fail | partial}
@@ -98,7 +100,7 @@ Screenshots may contain only QA accounts. Crop or retake any screenshot showing 
 
 ## Human checklist
 
-Agents cannot establish these real-device behaviors. A release changing one needs a person to check it and record the result in the evidence:
+Agents cannot establish these real-device behaviors. A release that touches one lists it as "not checked" in the go-ahead message, and Wyatt decides:
 
 - Narrator voice and timing on a real iPhone host.
 - Spoken answers through a real phone microphone.

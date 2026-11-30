@@ -2,7 +2,7 @@
 
 **Source of truth:** `scripts/deploy.mjs` (the only deploy implementation; `mise run deploy -- --help`), `.github/workflows/deploy.yml` (its caller, from `deploy-staging.yml` and `deploy-prod.yml`), `api/fly.toml`, `game/fly.toml`, `web/scripts/vercel-deploy.mjs`
 
-Hosting was decided on 2026-11-10: **Fly.io** for `api` and `game`, **Vercel** for `web`, **Supabase** for the database. A push to `develop` deploys staging (`deploy-staging.yml`; skipped when the push changes only `docs/`, `tasks/`, `releases/` or `.md` files, so staging can trail `develop` by docs commits) and a push to `production` deploys production (`deploy-prod.yml`). Both run `deploy.yml`, which calls the shared deploy command (`scripts/deploy.mjs`); an operator runs the same command when Actions is unavailable ([Deploying without Actions](#deploying-without-actions)). Players use **`https://schmegettes.app`** (production) and **`https://staging.schmegettes.app`** (staging); see [Domains](#domains). The api and game keep their `fly.dev` hostnames (`schmegettes-{api,game}-{staging,prod}.fly.dev`). Every URL comes from configuration, so changing a domain changes configuration only.
+Hosting was decided on 2026-11-10: **Fly.io** for `api` and `game`, **Vercel** for `web`, **Supabase** for the database. A push to `develop` deploys staging (`deploy-staging.yml`; skipped when the push changes only `docs/`, `tasks/`, `releases/` or `.md` files, so staging can trail `develop` by docs commits) and a push to `production` deploys production (`deploy-prod.yml`), with no approval wait: the go-ahead comes before the merge ([release-strategy.md](./release-strategy.md#process)). Both run `deploy.yml`, which calls the shared deploy command (`scripts/deploy.mjs`); an operator runs the same command when Actions is unavailable ([Deploying without Actions](#deploying-without-actions)). Players use **`https://schmegettes.app`** (production) and **`https://staging.schmegettes.app`** (staging); see [Domains](#domains). The api and game keep their `fly.dev` hostnames (`schmegettes-{api,game}-{staging,prod}.fly.dev`). Every URL comes from configuration, so changing a domain changes configuration only.
 
 ## Environments
 
@@ -63,7 +63,7 @@ The workflows and the operator run the same command, so this path is the same de
 
 5. If it fails, it says what deployed. Fix the cause and run it again, or roll back ([release-strategy.md](./release-strategy.md#rollback)). `mise run deploy -- verify staging all --sha <commit>` checks any time which commit each component runs, without changing anything.
 
-A production deploy by hand doesn't replace the release steps: health confirmation and sign-off follow as usual ([release-strategy.md](./release-strategy.md)).
+A production deploy by hand doesn't replace the release steps: the health check, the smoke and sign-off follow as usual ([release-strategy.md](./release-strategy.md)).
 
 ## Setting up an environment
 
@@ -87,7 +87,7 @@ The `app_service` role is created by the first migration without LOGIN. In each 
 alter role app_service with login password '<generated, stored only in the secret store>';
 ```
 
-Services connect through the Supabase pooler (transaction mode, port 6543) as `app_service`. Append `?default_query_exec_mode=simple_protocol` to that `DATABASE_URL`: pgx caches prepared statements by default, and the transaction pooler can't serve them. Only `deploy-prod.yml` and `load-clues.yml` hold an owner credential (`*_OWNER_URL`).
+Services connect through the Supabase pooler (transaction mode, port 6543) as `app_service`. Append `?default_query_exec_mode=simple_protocol` to that `DATABASE_URL`: pgx caches prepared statements by default, and the transaction pooler can't serve them. Only `deploy-prod.yml`, `load-clues.yml` and `publish-whats-new.yml` hold an owner credential (`*_OWNER_URL`).
 
 If a service can't log in, its log shows `password authentication failed for user "app_service"` (SQLSTATE 28P01) on every boot, the process exits, and after 10 restarts Fly leaves the machine **stopped**: `/healthz` times out and the deploy's "Verify deployed commit" step fails after 15 minutes. A running machine keeps its pooled connections, so a password change can go unnoticed until the next deploy restarts it. Fix: set the password again and `fly secrets set DATABASE_URL=…` on that environment's api and game apps ([rotation](../security/configuration-and-secrets.md#3-owners-and-rotation)).
 

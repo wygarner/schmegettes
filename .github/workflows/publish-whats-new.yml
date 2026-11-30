@@ -1,0 +1,79 @@
+name: Publish What's new
+
+# Posts a release's What's new when its sign-off merges to production: each
+# releases/X.Y.Z/metadata.md in the push with "released: true" and a whats-new block
+# (releases/README.md). Posting is once per version, so running it again changes nothing
+# (private.release_post_whats_new). docs/system-docs/operations/release-strategy.md, step 6.
+on:
+  push:
+    branches:
+      - production
+    paths:
+      - "releases/*/metadata.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-whats-new
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Post What's new
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash  # -eo pipefail
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: node
+      - name: Post each signed-off release
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          PROD_SUPABASE_DB_OWNER_URL: ${{ secrets.PROD_SUPABASE_DB_OWNER_URL }}
+        run: |
+          if [ -z "$PROD_SUPABASE_DB_OWNER_URL" ]; then
+            echo "::error::PROD_SUPABASE_DB_OWNER_URL is not set on the production environment."
+            exit 1
+          fi
+          files=$(git diff --name-only --diff-filter=d "$BEFORE" "$AFTER" -- ':(glob)releases/*/metadata.md')
+          if [ -z "$files" ]; then
+            echo "No release metadata in this push."
+            exit 0
+          fi
+          while IFS= read -r file; do
+            released=$(node scripts/release-metadata.mjs released "$file")
+            if [ "$released" != true ]; then
+              echo "$file: not released yet, skipped"
+              continue
+            fi
+            # Fails the job here, with the reason, before anything is posted.
+            node scripts/release-metadata.mjs check "$file"
+            notice=()
+            while IFS= read -r -d '' value; do notice+=("$value"); done \
+              < <(node scripts/release-metadata.mjs whats-new "$file")
+            if [ "${#notice[@]}" -ne 4 ]; then
+              echo "::error::$file: couldn't read the whats-new block"
+              exit 1
+            fi
+            # psql substitutes the quoted variables itself; the values never enter the SQL text here.
+            psql "$PROD_SUPABASE_DB_OWNER_URL" -X -q -At -v ON_ERROR_STOP=1 \
+              -v "version=${notice[0]}" -v "title=${notice[1]}" -v "body=${notice[2]}" -v "link=${notice[3]}" <<'SQL'
+          select count(*) > 0 as already from public.notices where release_version = :'version' \gset
+          select private.release_post_whats_new(:'version', :'title', :'body', nullif(:'link', '')) as id \gset
+          \if :already
+            \echo :version :id 'already posted'
+          \else
+            \echo :version :id 'posted'
+          \endif
+          SQL
+          done <<< "$files"

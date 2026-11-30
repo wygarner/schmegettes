@@ -188,3 +188,7 @@ Nothing changes for anyone until the owner marks a grantor in an environment.
 ## Out of scope
 
 The brief's list, and the alert for `staff access granted`.
+
+## Branch
+
+`enhancement/GH-385-grant-admin-access`, from and into `develop`

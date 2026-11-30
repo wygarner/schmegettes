@@ -35,6 +35,6 @@ None changed. Only `web` changes for players; the game server and API are rebuil
 ## After deploy
 - **Production health** (release-strategy.md step 6): uptime checks green, and no new server errors, client errors, room crashes or stuck phases since the deploy annotation.
 - **Deployed on 2026-11-30** by `deploy-prod.yml` run 46467371545 at `d57870a` (the merge of #374), after Wyatt approved the `production` environment. api, game and web deployed, with no migrations to apply; the deployed-commit check passed for all three (`schmegettes-api-prod.fly.dev`, `schmegettes-game-prod.fly.dev`, `schmegettes.app` all report `d57870a`); deploy annotation written to Grafana.
-- **Production health confirmed by Wyatt** on 2026-11-30. No evidence of the production smoke or the iPhone Safari check was recorded with it. The sign-offs for 0.8.0 and 0.9.0 are also still pending.
+- **Production health confirmed by Wyatt** on 2026-11-30. No evidence of the production smoke or the iPhone Safari check was recorded with it. 0.8.0 and 0.9.0 were signed off after this release.
 - **Production smoke** with QA accounts, within the production rules.
 - **Post What's new** from the production Admin page, using `user-release-notes.md`.

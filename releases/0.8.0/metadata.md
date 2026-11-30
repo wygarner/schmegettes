@@ -1,7 +1,7 @@
 ---
 version: 0.8.0
-released: false
-release-date:
+released: true
+release-date: 2026-11-28
 ---
 
 # 0.8.0

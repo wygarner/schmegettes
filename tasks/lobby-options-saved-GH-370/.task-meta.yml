@@ -1,0 +1,5 @@
+issue: 370
+key: GH-370
+title: "The game plays the options the host chose, even when Start is pressed right away"
+task-type: bug-fix
+created: 2026-11-30

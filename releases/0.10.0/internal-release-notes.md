@@ -5,6 +5,7 @@
 - **Staging rehearsal:** Deploy Staging ran on `develop` at `1829707` (#373, 2026-11-30, passed). No migrations to rehearse.
 - **End-to-end on staging:** passed at `1829707` (run 46462990794). Two earlier runs the same day failed at `be2693b`: run 46451210805 on a category named "DRAFT PICKS" (GH-371) and run 46451496669 on the options race (GH-370). Both are fixed here.
 - **Agent QA on staging:** not run; the session preparing the release has no QA account credentials (GH-322 covers this). Not checked by an agent on staging: every change in this release.
+- **Shipped without staging QA:** Wyatt's decision, 2026-11-30, when approving the merge. The iPhone Safari check below was not confirmed at that point either.
 - **Local QA:** Wyatt reported passes for GH-365 and GH-370. The evidence isn't on #366 or #373, which still say "QA: partial" (stubbed browser checks by Claude).
 - **Production values to set first:** none. No new secrets or variables.
 

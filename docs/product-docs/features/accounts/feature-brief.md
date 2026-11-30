@@ -11,6 +11,8 @@ An account keeps all of it, on any device, and is what [stats and the leaderboar
 | Who | Job |
 |---|---|
 | Contestant | "I can play tonight without signing up for anything." |
+| Contestant | "Joining tonight's game, I sign in or create an account on the way in, so tonight counts." |
+| Contestant | "My phone lost my sign-in. I sign in as I rejoin and get my seat back." |
 | Contestant | "After a game, I create an account with my email and a password, and my history is still there next month, on any phone." |
 | Contestant | "When I sign in on a new phone, tonight's games come with me." |
 | Host | "I enter my host code once. After that, signing in on any device lets me host." |
@@ -56,8 +58,21 @@ There are two cases. The player sees the same thing in both.
 
 ### When you can sign in
 
-- **Not while in a room** (lobby, game, or the end-of-game scoreboard). Signing in can switch the device to a different player, which would break the room. Sign-in is on Home, My games, Stats, the host code sheet, and the Account page.
+- **Not while in a room** (lobby, game, or the end-of-game scoreboard). Signing in can switch the device to a different player, which would break the room. Sign-in is on Home, My games, Stats, the host code sheet, the Account page, and, *not yet implemented*, the join steps, before the player is in the room.
 - **Never on the host device's TV view.** The host device is mirrored to the TV, so no sign-in prompt, account screen, or password field appears while it is hosting.
+
+### Signing in while joining
+
+*Not yet implemented.*
+
+- A guest joining a room on a phone is offered **Create account**, **Sign in**, or **Play as guest**, after the microphone and before the name. One tap on **Play as guest** goes on. Nobody needs an account to play.
+- **Skipped** for a signed-in player, a player already in the room (a reload or **Rejoin**), and a player following a resume invite, whose seat belongs to who they are now. Also skipped when we can't tell who the player is: accounts trouble never blocks joining.
+- **Skipped while the guest is still in another open room or game** (the one Home offers to rejoin). Signing in removes the guest, and its place in that room with it.
+- Asked on every new join, not remembered. **Play as guest** doesn't hide **Save your games** later.
+- **Signing in never holds a place.** The player isn't in the room until they tap **Join**. If the room fills or starts meanwhile, they see the usual message and stay signed in.
+- **Signing in can return a seat.** If the account is already in this room, the player goes straight back into it, with the score and name they had. If the account is the room's host, they see "You're hosting this room." In a resume room, an account from the original game can take its seat.
+- **One name, asked once.** A new account (or one with no name yet) isn't asked separately. The name it joins with becomes the account's name too. If saving it fails, the player still joins, and the account is asked for a name at its next sign-in.
+- The host device is never asked, including when the host taps **Join** in the lobby.
 
 ### The prompt to save history
 
@@ -80,7 +95,7 @@ There are two cases. The player sees the same thing in both.
 
 ### Names
 
-- An account has a **name** (1–20 characters, same rule as room names). Right after creating an account, it's asked for, prefilled with the name this device used last.
+- An account has a **name** (1–20 characters, same rule as room names). Right after creating an account, it's asked for, prefilled with the name this device used last. (While joining, the join name is used instead: [signing in while joining](#signing-in-while-joining).)
 - It prefills the name prompt when joining or hosting a room, and is the name on the [leaderboard](../stats-and-leaderboard/feature-brief.md). The player can still use a different name in a room; old scoreboards keep the name used in that game.
 - Names don't have to be unique. The email is never used as a name.
 
@@ -138,6 +153,14 @@ In the Supabase SQL editor (no admin screen), as [operator-scripts.md](../../../
 | **Optional, prompted (chosen)** | Keeps "no account required to play" | Guests who never sign in still lose history |
 | Required for hosts only | Hosting survives a lost browser | Hosts must sign in to keep hosting at all |
 | Required for everyone | Simplest stats | Everyone at a party must sign in before joining |
+
+**A skippable choice while joining** (owner's choice, 2026-11-30). The account offer used to come only after a game or from a menu, so most players never saw it before playing.
+
+| Option | For | Against |
+|---|---|---|
+| **A choice step, skippable (chosen)** | Every guest sees the offer; nobody is blocked | One more tap for each guest, each time they join |
+| Links on the name step | No extra tap | Easy to miss |
+| Account required to join | Every game counts for someone | Reverses "no account required to play"; a forgotten password, which only the admin resets, keeps a player out |
 
 **Guests expire after 90 days unused** (2026-11-19). An unused guest is almost always one whose browser already lost it, so keeping it only holds personal data nobody can reach.
 

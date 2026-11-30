@@ -1,5 +1,5 @@
 import { MantineProvider } from "@mantine/core";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { createAccount, currentAccount, setAccountName, signIn } from "../lib/account";
@@ -7,6 +7,7 @@ import { setCachedAccountName, setSignedOutNotice, signedOutNotice } from "../li
 import { initialRoom, type RoomState, useRoom } from "../lib/room";
 import {
   type CurrentRoom,
+  type CurrentRoomLookup,
   joinRoom,
   lookUpCurrentRoom,
   type RoomJoin,
@@ -395,9 +396,50 @@ describe("the account step", () => {
     expect(await screen.findByText("You're in, Alice.")).toBeInTheDocument();
   });
 
-  test("not skipped: a guest whose only room is a resume invite", async () => {
-    vi.mocked(lookUpCurrentRoom).mockResolvedValue({ ok: true, room: invite });
+  // The api reports a resume invite ahead of a lobby, so an invite can hide a lobby seat.
+  test("skipped: a guest with a resume invite, to this room or another", async () => {
+    for (const room of [invite, { ...invite, code: "ABCDE" }]) {
+      vi.mocked(lookUpCurrentRoom).mockResolvedValue({ ok: true, room });
+      renderJoin();
+      expect(await screen.findByLabelText("What's your name?")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Play as guest" })).toBeNull();
+      cleanup();
+    }
+  });
+
+  test.each<[string, CurrentRoomLookup]>([
+    ["is in the room after all", { ok: true, room: { ...other, code: "K7RXM" } }],
+    ["can't be told", { ok: false }],
+  ])("Back after a Join that got no answer: gone if the guest %s; Join returns the seat", async (_, lookup) => {
+    vi.mocked(joinRoom).mockResolvedValueOnce({ ok: false, problem: "error" });
     renderJoin();
+    fireEvent.click(await step());
+    fireEvent.change(screen.getByLabelText("What's your name?"), { target: { value: "Alice" } });
+    join();
+    await screen.findByText(JOIN_ERRORS.error);
+    vi.mocked(lookUpCurrentRoom).mockResolvedValue(lookup);
+    fireEvent.click(screen.getByRole("button", { name: "‹ Back" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "‹ Back" })).toBeNull());
+    expect(screen.queryByRole("button", { name: "Play as guest" })).toBeNull();
+    join();
+    expect(await screen.findByText("You're in, Alice.")).toBeInTheDocument();
+  });
+
+  test("Join does nothing while Back is checking", async () => {
+    let answer: (l: CurrentRoomLookup) => void = () => {};
+    renderJoin();
+    fireEvent.click(await step());
+    fireEvent.change(screen.getByLabelText("What's your name?"), { target: { value: "Alice" } });
+    vi.mocked(lookUpCurrentRoom).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "‹ Back" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Join" })).toBeDisabled());
+    join();
+    expect(joinRoom).not.toHaveBeenCalled();
+    answer({ ok: true, room: null });
     expect(await step()).toBeInTheDocument();
   });
 

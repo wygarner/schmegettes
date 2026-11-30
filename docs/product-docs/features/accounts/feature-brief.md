@@ -65,7 +65,7 @@ There are two cases. The player sees the same thing in both.
 
 - A guest joining a room on a phone is offered **Create account**, **Sign in**, or **Play as guest**, after the microphone and before the name. One tap on **Play as guest** goes on. Nobody needs an account to play.
 - **Skipped** for a signed-in player, a player already in the room (a reload or **Rejoin**), and a player following a resume invite, whose seat belongs to who they are now. Also skipped when we can't tell who the player is: accounts trouble never blocks joining.
-- **Skipped while the guest is still in another open room or game** (the one Home offers to rejoin). Signing in removes the guest, and its place in that room with it. If we can't find out whether it's in one, it's skipped too.
+- **Skipped while the guest is still in another open room or game, or has a resume invite** (whatever Home offers to rejoin or join). Signing in removes the guest, and with it its place in any room and any lobby it hosts. An invite can hide a lobby the guest is also in, so it counts too; an invited guest joins as a guest and can sign in later. If we can't find out whether it's in one, it's skipped too.
 - Asked on every new join, not remembered. **Play as guest** doesn't hide **Save your games** later.
 - **Signing in never holds a place.** The player isn't in the room until they tap **Join**. If the room fills or starts meanwhile, they see the usual message and stay signed in.
 - **Signing in can return a seat.** If the account is already in this room, the player goes straight back into it, with the score and name they had. If the account is the room's host, they see "You're hosting this room." In a resume room, an account from the original game can take its seat.

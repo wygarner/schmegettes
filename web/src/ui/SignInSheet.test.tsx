@@ -1,5 +1,5 @@
 import { MantineProvider } from "@mantine/core";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { createAccount, setAccountName, signIn } from "../lib/account";
 import { SignInSheet } from "./SignInSheet";
@@ -152,7 +152,8 @@ describe("while joining a room", () => {
     }
     closeEveryWay();
     expect(onClose).not.toHaveBeenCalled();
-    answer({ kind: "wrong-credentials" });
+    // In act, so the Escape listener is the re-rendered one before it's tried.
+    await act(async () => answer({ kind: "wrong-credentials" }));
     await screen.findByText("That email and password don't match.");
     closeEveryWay();
     expect(onClose).toHaveBeenCalledTimes(4);

@@ -41,21 +41,22 @@ type Stage =
 
 /**
  * Whether to offer this player an account on the way in (accounts feature brief, "Signing in
- * while joining"). Signing in deletes the guest and its place in any room, so a guest who is
- * in one, or might be, isn't asked. A resume invite is a game, not a place in a room: it moves
- * to the account.
+ * while joining"). Signing in deletes the guest, its place in any room, and any lobby it hosts,
+ * so a guest who is in a room, or might be, isn't asked. A resume invite counts: it's reported
+ * ahead of a lobby the guest may also be in.
  */
 async function offersAccount(): Promise<boolean> {
   const account = await currentAccount();
   if (account?.kind !== "guest") return false;
   const current = await lookUpCurrentRoom();
-  return current.ok && (current.room === null || current.room.kind === "resume_invite");
+  return current.ok && current.room === null;
 }
 
 /**
  * /join/:code: a phone joins a room. The microphone comes first: nobody is added to the room
- * until it's allowed. Then a guest is offered an account, then the name. A member who reloads goes back in, through the microphone screen again
- * if the browser asks again (iPhone Safari does on each visit).
+ * until it's allowed. Then a guest is offered an account, then the name. A member who reloads
+ * goes back in, through the microphone screen again if the browser asks again (iPhone Safari
+ * does on each visit).
  */
 export function JoinRoom() {
   const { code = "" } = useParams();
@@ -67,8 +68,9 @@ export function JoinRoom() {
   const [name, setName] = useState(getPrefillName);
   const [joining, setJoining] = useState(false);
   const [problem, setProblem] = useState<RoomProblem | null>(null);
-  // A guest who gets the account step; false again once signed in.
+  // A guest who gets the account step; false again once signed in, or in a room after all.
   const [offered, setOffered] = useState(false);
+  const [goingBack, setGoingBack] = useState(false);
   // Signed in to an account with no name yet: the name they join with becomes its name.
   const [needsName, setNeedsName] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -134,9 +136,21 @@ export function JoinRoom() {
     setStage({ kind: "name" });
   }
 
+  // Back to the account step, unless the guest is in a room by now: a Join whose answer was lost
+  // may have worked, and signing in would give that seat up. Join again returns it.
+  async function back() {
+    setGoingBack(true);
+    const still = await offersAccount();
+    setGoingBack(false);
+    setOffered(still);
+    if (!still) return;
+    setProblem(null);
+    setStage({ kind: "account" });
+  }
+
   async function join(event: { preventDefault(): void }) {
     event.preventDefault();
-    if (joining || !isValidName(name)) return;
+    if (joining || goingBack || !isValidName(name)) return;
     setJoining(true);
     setProblem(null);
     // Never waited for: the account's name doesn't hold up joining. Not saved? Join tries again.
@@ -213,19 +227,11 @@ export function JoinRoom() {
                 This will be your account name too.
               </Text>
             )}
-            <GoldButton type="submit" size="lg" loading={joining} disabled={!isValidName(name)}>
+            <GoldButton type="submit" size="lg" loading={joining} disabled={goingBack || !isValidName(name)}>
               Join
             </GoldButton>
             {offered && (
-              <Button
-                variant="subtle"
-                color="mauve.1"
-                disabled={joining}
-                onClick={() => {
-                  setProblem(null);
-                  setStage({ kind: "account" });
-                }}
-              >
+              <Button variant="subtle" color="mauve.1" disabled={joining} loading={goingBack} onClick={back}>
                 ‹ Back
               </Button>
             )}

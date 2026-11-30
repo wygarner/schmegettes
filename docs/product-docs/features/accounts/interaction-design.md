@@ -90,7 +90,7 @@ code ─▶ microphone ─▶ account step ──Play as guest──────
 1. **Create account** and **Sign in** open the usual sheet on that tab. **Not now**, ✕ or a tap outside returns to this step, but not while it's signing in.
 2. Once signed in, the sheet closes and the name step shows, prefilled with the account's name (or, with none, the last name used here). The toast is "Account created." or the usual sign-in message. A player whose account has no name sees "This will be your account name too." under the field; a new account isn't shown "What should we call you?".
 3. **Play as guest** goes to the name step.
-4. The name step has **‹ Back** to this step for a guest who was shown it. Signed-in players have no Back.
+4. The name step has **‹ Back** to this step for a guest who was shown it. It checks again first: if the guest is in a room by now (a **Join** that worked but whose answer was lost), or we can't tell, Back goes away and **Join** returns the seat. Signed-in players have no Back.
 5. **Signed out unexpectedly:** the title is "You've been signed out", the text "Sign in to get your games back, or play as a guest.", and **Sign in** is the main button, above **Create account**. Signing in clears Home's banner; **Play as guest** leaves it.
 
 ### Save your games (after a game)

@@ -91,6 +91,7 @@ async function join(browser: Browser, code: string, name: string): Promise<Page>
   const page = await open(await device(browser, PHONE_SIZE, true));
   await page.getByRole("textbox", { name: "Room code" }).fill(code);
   await page.getByRole("button", { name: "Join" }).click();
+  await page.getByRole("button", { name: "Play as guest" }).click();
   await page.getByRole("textbox", { name: "What's your name?" }).fill(name);
   await page.getByRole("button", { name: "Join" }).click();
   await expect(page.getByRole("heading", { name: `You're in, ${name}.` })).toBeVisible();

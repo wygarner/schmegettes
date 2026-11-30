@@ -4,15 +4,18 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { MicGate } from "../game/MicGate";
 import { PlayerGame } from "../game/PlayerGame";
+import { currentAccount, type SignedIn, setAccountName, signInMessage } from "../lib/account";
 import { markGamePlayed } from "../lib/accountFlags";
 import { getPrefillName, isValidName, MAX_NAME, setLastName } from "../lib/displayName";
 import { money } from "../lib/money";
 import { type RoomState, useRoom } from "../lib/room";
-import { joinRoom, type RoomJoin, type RoomProblem, roomByCode } from "../lib/rooms";
+import { joinRoom, lookUpCurrentRoom, type RoomJoin, type RoomProblem, roomByCode } from "../lib/rooms";
 import { onMicPermissionChange } from "../lib/speech";
 import { getUserId } from "../lib/supabase";
+import { AccountStep } from "../ui/AccountStep";
 import { GoldButton } from "../ui/GoldButton";
 import { answering, HomeButton, inGame } from "../ui/HomeButton";
+import { Toast } from "../ui/Toast";
 import { DISPLAY, PHONE_BG, SOFT } from "../ui/tokens";
 
 export const JOIN_ERRORS: Record<RoomProblem, string> = {
@@ -31,14 +34,29 @@ export const JOIN_ERRORS: Record<RoomProblem, string> = {
 type Stage =
   | { kind: "checking" }
   | { kind: "mic" }
+  | { kind: "account" }
   | { kind: "name" }
   | { kind: "rejoin"; room: RoomJoin; userId: string }
   | { kind: "joined"; room: RoomJoin; userId: string };
 
 /**
+ * Whether to offer this player an account on the way in (accounts feature brief, "Signing in
+ * while joining"). Signing in deletes the guest, its place in any room, and any lobby it hosts,
+ * so a guest who is in a room, or might be, isn't asked. A resume invite counts: it's reported
+ * ahead of a lobby the guest may also be in.
+ */
+async function offersAccount(): Promise<boolean> {
+  const account = await currentAccount();
+  if (account?.kind !== "guest") return false;
+  const current = await lookUpCurrentRoom();
+  return current.ok && current.room === null;
+}
+
+/**
  * /join/:code: a phone joins a room. The microphone comes first: nobody is added to the room
- * until it's allowed. A member who reloads goes back in, through the microphone screen again
- * if the browser asks again (iPhone Safari does on each visit).
+ * until it's allowed. Then a guest is offered an account, then the name. A member who reloads
+ * goes back in, through the microphone screen again if the browser asks again (iPhone Safari
+ * does on each visit).
  */
 export function JoinRoom() {
   const { code = "" } = useParams();
@@ -50,12 +68,23 @@ export function JoinRoom() {
   const [name, setName] = useState(getPrefillName);
   const [joining, setJoining] = useState(false);
   const [problem, setProblem] = useState<RoomProblem | null>(null);
+  // A guest who gets the account step; false again once signed in, or in a room after all.
+  const [offered, setOffered] = useState(false);
+  const [goingBack, setGoingBack] = useState(false);
+  // Signed in to an account with no name yet: the name they join with becomes its name.
+  const [needsName, setNeedsName] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const closeToast = useCallback(() => setToast(null), []);
 
   useEffect(() => {
     let live = true;
     void (async () => {
-      const [result, userId] = await Promise.all([roomByCode(code), getUserId().catch(() => "")]);
+      // First: it makes a guest of a new device, and notices a lost account.
+      const userId = await getUserId().catch(() => "");
+      const result = await roomByCode(code);
+      const offer = !result.ok && !resuming && userId !== "" && (await offersAccount());
       if (!live) return;
+      setOffered(offer);
       if (!result.ok) setStage({ kind: "mic" });
       else if (result.data.room.hostUserId === userId) setStage({ kind: "joined", room: result.data, userId });
       else setStage({ kind: "rejoin", room: result.data, userId });
@@ -63,34 +92,69 @@ export function JoinRoom() {
     return () => {
       live = false;
     };
-  }, [code]);
+  }, [code, resuming]);
 
-  // After the microphone: the name, or, from a resume invite, straight into the seat (the
-  // name comes from the game).
-  const toName = useCallback(() => {
-    if (!resuming) {
-      setStage({ kind: "name" });
+  // A resume invite: straight into the seat (the name comes from the game).
+  const takeSeat = useCallback(async () => {
+    const [joined, userId] = await Promise.all([
+      joinRoom(code, getPrefillName() || "Player"),
+      getUserId().catch(() => ""),
+    ]);
+    if (joined.ok) {
+      setStage({ kind: "joined", room: joined.data, userId });
       return;
     }
-    void (async () => {
-      const [joined, userId] = await Promise.all([
-        joinRoom(code, getPrefillName() || "Player"),
-        getUserId().catch(() => ""),
-      ]);
-      if (joined.ok) {
-        setStage({ kind: "joined", room: joined.data, userId });
-        return;
-      }
-      setProblem(joined.problem);
-      setStage({ kind: "name" });
-    })();
-  }, [resuming, code]);
+    setName(getPrefillName());
+    setProblem(joined.problem);
+    setStage({ kind: "name" });
+  }, [code]);
+
+  // After the microphone. Stable while it's on screen: MicGate runs it again if it changes.
+  const afterMic = useCallback(() => {
+    if (resuming) void takeSeat();
+    else setStage({ kind: offered ? "account" : "name" });
+  }, [resuming, offered, takeSeat]);
+
+  // Signed in on the way in: this may be a different player, who may already have a seat here.
+  async function signedIn(result: SignedIn, created: boolean) {
+    setToast(created && !result.mergeFailed ? "Account created." : signInMessage(result, false));
+    setOffered(false);
+    setNeedsName(result.needsName);
+    setProblem(null);
+    setStage({ kind: "checking" });
+    const [found, userId] = await Promise.all([roomByCode(code), getUserId().catch(() => "")]);
+    if (found.ok) {
+      setStage({ kind: "joined", room: found.data, userId });
+      return;
+    }
+    const current = await lookUpCurrentRoom();
+    if (current.ok && current.room?.kind === "resume_invite" && current.room.code === code.toUpperCase()) {
+      await takeSeat();
+      return;
+    }
+    setName(getPrefillName());
+    setStage({ kind: "name" });
+  }
+
+  // Back to the account step, unless the guest is in a room by now: a Join whose answer was lost
+  // may have worked, and signing in would give that seat up. Join again returns it.
+  async function back() {
+    setGoingBack(true);
+    const still = await offersAccount();
+    setGoingBack(false);
+    setOffered(still);
+    if (!still) return;
+    setProblem(null);
+    setStage({ kind: "account" });
+  }
 
   async function join(event: { preventDefault(): void }) {
     event.preventDefault();
-    if (joining || !isValidName(name)) return;
+    if (joining || goingBack || !isValidName(name)) return;
     setJoining(true);
     setProblem(null);
+    // Never waited for: the account's name doesn't hold up joining. Not saved? Join tries again.
+    if (needsName) void setAccountName(name).then((saved) => saved && setNeedsName(false));
     const [result, userId] = await Promise.all([joinRoom(code, name.trim()), getUserId().catch(() => "")]);
     setJoining(false);
     if (!result.ok) {
@@ -101,25 +165,35 @@ export function JoinRoom() {
     setStage({ kind: "joined", room: result.data, userId });
   }
 
+  const toasted = (screen: ReactNode) => (
+    <>
+      {screen}
+      <Toast message={toast} onClose={closeToast} />
+    </>
+  );
+
   if (stage.kind === "checking")
-    return (
+    return toasted(
       <Centered>
         <Loader />
-      </Centered>
+      </Centered>,
     );
-  if (stage.kind === "joined") return <ConnectedPlayer room={stage.room} userId={stage.userId} />;
+  if (stage.kind === "joined") return toasted(<ConnectedPlayer room={stage.room} userId={stage.userId} />);
+  if (stage.kind === "account") {
+    return toasted(<AccountStep code={code} onSignedIn={signedIn} onGuest={() => setStage({ kind: "name" })} />);
+  }
   if (stage.kind === "mic" || stage.kind === "rejoin") {
-    return (
+    return toasted(
       <Centered>
         <MicGate
-          onGranted={stage.kind === "mic" ? toName : () => setStage({ ...stage, kind: "joined" })}
+          onGranted={stage.kind === "mic" ? afterMic : () => setStage({ ...stage, kind: "joined" })}
           onLeave={() => navigate("/")}
         />
-      </Centered>
+      </Centered>,
     );
   }
 
-  return (
+  return toasted(
     <div style={{ minHeight: "100dvh", background: PHONE_BG, color: "#fff" }}>
       <HomeButton floating />
       <Container size="xs" py={48}>
@@ -148,13 +222,23 @@ export function JoinRoom() {
               value={name}
               onChange={(e) => setName(e.currentTarget.value)}
             />
-            <GoldButton type="submit" size="lg" loading={joining} disabled={!isValidName(name)}>
+            {needsName && (
+              <Text size="sm" c={SOFT}>
+                This will be your account name too.
+              </Text>
+            )}
+            <GoldButton type="submit" size="lg" loading={joining} disabled={goingBack || !isValidName(name)}>
               Join
             </GoldButton>
+            {offered && (
+              <Button variant="subtle" color="mauve.1" disabled={joining} loading={goingBack} onClick={back}>
+                ‹ Back
+              </Button>
+            )}
           </Stack>
         </form>
       </Container>
-    </div>
+    </div>,
   );
 }
 

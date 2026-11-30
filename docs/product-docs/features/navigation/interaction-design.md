@@ -8,7 +8,7 @@ Rules: [feature brief](./feature-brief.md). Built in `web/src/ui/HomeButton.tsx`
 |---|---|---|
 | Menu screens (My games, Stats, Account) | "‹ Home" back link, as the [design system](../../architecture/design-system.md#headers) has it today | Top bar, left |
 | Deeper menu screens (`/games/{id}`) | "‹ My games" back link, plus a house icon button | Back link left, house right |
-| Phone join and game screens (`/join`, `/join/{code}`: code, microphone, name, "You're in", every game phase, end-of-game scoreboard) | House icon button | Top-left: in the header row, left of the player's name, from the lobby on; pinned to the corner on the steps before (code, microphone, name, loading) |
+| Phone join and game screens (`/join`, `/join/{code}`: code, microphone, account, name, "You're in", every game phase, end-of-game scoreboard) | House icon button | Top-left: in the header row, left of the player's name, from the lobby on; pinned to the corner on the steps before (code, microphone, account, name, loading) |
 | Host device, lobby and resume lobby (`/host/{code}`) | House icon button | Top-left, left of "SCHMEGETTES" |
 | Host device, from Start to the end-of-game scoreboard | House icon button | Top of the player column: the board fills the stage, so no corner of it is free |
 

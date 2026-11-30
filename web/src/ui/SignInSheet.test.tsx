@@ -1,6 +1,6 @@
 import { MantineProvider } from "@mantine/core";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, expect, test, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { createAccount, setAccountName, signIn } from "../lib/account";
 import { SignInSheet } from "./SignInSheet";
 
@@ -110,4 +110,52 @@ test("forgot password explains who resets it", () => {
   expect(screen.getByText(/Ask the person who runs Schmegettes to reset your password/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Back" }));
   expect(screen.getByLabelText("Email")).toBeInTheDocument();
+});
+
+describe("while joining a room", () => {
+  const onClose = vi.fn();
+
+  function showJoining(variant: "sign-in" | "create" = "create") {
+    onClose.mockReset();
+    render(
+      <MantineProvider>
+        <SignInSheet joining opened variant={variant} onClose={onClose} onSignedIn={onSignedIn} />
+      </MantineProvider>,
+    );
+  }
+
+  test("no name sheet and no toast: the caller gets the result", async () => {
+    const reply = ok({ needsName: true });
+    vi.mocked(createAccount).mockResolvedValue(reply);
+    showJoining();
+    fill("sam@example.com", "password123");
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await waitFor(() => expect(onSignedIn).toHaveBeenCalledWith(reply.result, true));
+    expect(screen.queryByLabelText("Your name")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  test("it can't be closed mid-request, and can afterwards", async () => {
+    let answer: (r: { kind: "wrong-credentials" }) => void = () => {};
+    vi.mocked(signIn).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    showJoining("sign-in");
+    fill("sam@example.com", "password123");
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    function closeEveryWay() {
+      fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+      for (const b of screen.getAllByRole("button", { name: "Close" })) fireEvent.click(b);
+      fireEvent.keyDown(window, { key: "Escape" });
+    }
+    closeEveryWay();
+    expect(onClose).not.toHaveBeenCalled();
+    // In act, so the Escape listener is the re-rendered one before it's tried.
+    await act(async () => answer({ kind: "wrong-credentials" }));
+    await screen.findByText("That email and password don't match.");
+    closeEveryWay();
+    expect(onClose).toHaveBeenCalledTimes(4);
+  });
 });

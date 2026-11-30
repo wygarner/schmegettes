@@ -24,5 +24,6 @@ None changed. Only `web` and the database change; the game server and API are re
 
 ## After deploy
 - **Production health** (release-strategy.md step 6): uptime checks green, and no new server errors, client errors, room crashes or stuck phases since the deploy annotation.
-- **Production health confirmed by Wyatt:** pending (the sign-off merges only after it). 0.8.0's sign-off is also still pending.
+- **Deployed on 2026-11-28** by `deploy-prod.yml` run 46198213186 at `1977977` (#360). Migration applied; api, game and web deployed; the deployed-commit check passed for all three (`schmegettes-api-prod.fly.dev`, `schmegettes-game-prod.fly.dev`, `schmegettes.app` all report `1977977`); deploy annotation written to Grafana.
+- **Production health confirmed by Wyatt** on 2026-11-30, after the 0.10.0 deploy.
 - **Post What's new** from the production Admin page, using `user-release-notes.md`.

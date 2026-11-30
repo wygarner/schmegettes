@@ -72,7 +72,7 @@ Locally, run only the tests for what you touched, with `mise run test:*`. CI run
 
 **Run it**
 
-- Staging (release verification): `gh workflow run e2e.yml`. Reports and traces are uploaded as the `e2e-report` artifact on failure.
+- Staging (release verification): `gh workflow run e2e.yml`. On failure the screenshots are uploaded as the `e2e-report` artifact. Nothing else is, and traces are off in CI: the repository is public, and a trace or report holds the host's password and tokens. For a trace, reproduce it locally: traces are kept on failure there (`e2e/test-results/`).
 - Locally, against `mise run dev`: `E2E_HOST_EMAIL=e2e-host@example.test E2E_HOST_PASSWORD=<any 8+ characters> E2E_HOST_CODE=DEVSTEST mise run test:e2e`. With `E2E_HOST_CODE` set, the first run creates the host account and gives it host access with the local code.
 
 **The E2E host account** (staging, once, by hand). The suite never reads a host code or holds admin credentials; the host is a signed-in account that already has host access, which never expires.

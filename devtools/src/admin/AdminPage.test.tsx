@@ -143,6 +143,17 @@ describe("signing in", () => {
     expect(screen.queryByTestId("host-code")).not.toBeInTheDocument();
   });
 
+  it("refuses an app admin, who can read the host code and nothing else", async () => {
+    const refuse = vi.fn(async () => Promise.reject(new AdminApiError(404)));
+    const appAdmin = fakeApi({ hosts: refuse, notices: refuse });
+    setup(appAdmin);
+    await signIn();
+    expect(await screen.findByText("Can't sign in as an admin here.")).toBeInTheDocument();
+    expect(appAdmin.signOut).toHaveBeenCalled();
+    expect(screen.queryByTestId("host-code")).not.toBeInTheDocument();
+    expect(document.body.innerHTML).not.toContain("K7RX");
+  });
+
   it("resumes a saved session without asking again", async () => {
     setup(fakeApi({ currentEmail: vi.fn(async () => "wyatt@example.com") }));
     expect(await screen.findByTestId("host-code")).toHaveTextContent("K7RX-M2PQ");

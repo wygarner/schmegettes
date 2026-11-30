@@ -29,6 +29,7 @@ function show() {
       <MemoryRouter initialEntries={["/admin"]}>
         <Routes>
           <Route path="/admin" element={<Admin />} />
+          <Route path="/admin/people" element={<p>people screen</p>} />
           <Route path="/" element={<p>home screen</p>} />
         </Routes>
       </MemoryRouter>
@@ -129,6 +130,23 @@ test("rate limited and unreachable say so, with Try again", async () => {
   expect(await screen.findByText("Too many tries. Wait a minute and try again.")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByLabelText("Host code")).toBeInTheDocument();
+});
+
+test.each([
+  { adminLevel: "app" as const, people: false, devtools: false },
+  { adminLevel: "full" as const, people: false, devtools: true },
+  { adminLevel: "grantor" as const, people: true, devtools: true },
+  { adminLevel: undefined, people: false, devtools: true }, // an api that doesn't send the level yet
+])("what each level sees below the code (%o)", async ({ adminLevel, people, devtools }) => {
+  vi.mocked(currentAccount).mockResolvedValue({ kind: "signed-in", name: "w", isAdmin: true, adminLevel });
+  show();
+  await screen.findByLabelText("Host code");
+  expect(screen.queryAllByRole("link", { name: "App admins" })).toHaveLength(people ? 1 : 0);
+  expect(screen.queryAllByText("Hosts and notes are on the devtools admin page.")).toHaveLength(devtools ? 1 : 0);
+  if (people) {
+    fireEvent.click(screen.getByRole("link", { name: "App admins" }));
+    expect(screen.getByText("people screen")).toBeInTheDocument();
+  }
 });
 
 test("environment names and rotation timing", () => {

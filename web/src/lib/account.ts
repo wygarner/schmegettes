@@ -6,6 +6,7 @@
 // which moves the guest's games, seen clues, and host access in. A merge that fails for a
 // passing reason keeps the ticket and is tried again on the next load. Nothing is ever
 // emailed: the email is only a username.
+import type { ApiComponents } from "@schmegettes/shared";
 import type { AuthError } from "@supabase/supabase-js";
 import {
   clearSavePrompt,
@@ -21,7 +22,16 @@ import { supabase } from "./supabase";
 /** Who this device is playing as. */
 export type Account =
   | { kind: "guest" }
-  | { kind: "signed-in"; name: string | null; showOnLeaderboard?: boolean; isAdmin?: boolean };
+  | {
+      kind: "signed-in";
+      name: string | null;
+      showOnLeaderboard?: boolean;
+      isAdmin?: boolean;
+      /** Only for an admin. */
+      adminLevel?: AdminLevel;
+    };
+
+export type AdminLevel = NonNullable<ApiComponents["schemas"]["Profile"]["adminLevel"]>;
 
 /** Same rule as Supabase Auth's minimum_password_length (supabase/config.toml). */
 export const MIN_PASSWORD = 8;
@@ -50,6 +60,7 @@ export async function currentAccount(): Promise<Account | null> {
       name: me?.accountName ?? null,
       showOnLeaderboard: me?.showOnLeaderboard ?? true,
       isAdmin: me?.isAdmin === true,
+      adminLevel: me?.adminLevel,
     };
   } catch {
     return null;

@@ -2,6 +2,8 @@
 
 A multiplayer quiz-show party game: share a room code, buzz from your phone, answer by typing or speaking.
 
+https://github.com/user-attachments/assets/f329fb68-95f3-4357-a8ab-e7b4435be23a
+
 | Package | Language | What it is |
 |---|---|---|
 | [`shared/`](shared/) | JSON Schema / OpenAPI | Contracts and domain vocabulary. Builds first. |

@@ -1,5 +1,6 @@
 import { MantineProvider } from "@mantine/core";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { VOICE_SAMPLE } from "../game/NarratorVoicePicker";
@@ -11,7 +12,7 @@ import { prepareVoice } from "../lib/piper/engine";
 import { markDeviceUnavailable, resetVoicesForTest, setVoiceStatus } from "../lib/piper/voices";
 import { initialRoom, type Player, type RoomState } from "../lib/room";
 import { requestAnswerPermissions } from "../lib/speech";
-import { HostLobbyView } from "./HostLobby";
+import { HOLD_START_MS, HostLobbyView } from "./HostLobby";
 
 // The Schmegettes voices download from the network; tests drive their status by hand.
 vi.mock("../lib/piper/engine", () => ({ prepareVoice: vi.fn(async () => false), readyEngine: vi.fn(() => null) }));
@@ -84,10 +85,8 @@ test("shows the QR above the code, the join URL in the top line, and an empty li
   // The QR comes first: above the code.
   expect(qr.compareDocumentPosition(code) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getByText("Join at example.test/join")).toBeInTheDocument();
-  // "Hosted by" moved into the player menu.
-  expect(screen.queryByText("Hosted by Wyatt")).toBeNull();
   openPlayers();
-  expect(screen.getByText("Hosted by Wyatt")).toBeInTheDocument();
+  expect(screen.queryByText(/Hosted by/)).toBeNull();
   expect(screen.getByText("Waiting for players…")).toBeInTheDocument();
   expect(screen.getByText("Players 0 / 6")).toBeInTheDocument();
 });
@@ -242,15 +241,11 @@ test("a disconnected player is dimmed and still counted", () => {
   expect(screen.getByRole("button", { name: "Start" })).toBeEnabled();
 });
 
-test("the host renames themself from the player menu's footer: remembered, no userId", () => {
-  const send = renderView(lobby());
+test("a host who isn't playing has no ✎ for their own name", () => {
+  renderView(lobby({ players: [player("a", "Alice")] }));
   openPlayers();
-  fireEvent.click(screen.getByRole("button", { name: "Edit your name" }));
-  expect(screen.getByRole("dialog", { name: "Rename Wyatt" })).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("What's your name?"), { target: { value: "Wy" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  expect(send).toHaveBeenCalledWith({ type: "set_display_name", displayName: "Wy" });
-  expect(window.localStorage.getItem("schmegettes.displayName")).toBe("Wy");
+  expect(screen.getByRole("button", { name: "Rename Alice" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Edit your name" })).toBeNull();
 });
 
 test("the host renames a player: their userId, and not remembered on this device", () => {
@@ -270,15 +265,15 @@ test("the host renames a player: their userId, and not remembered on this device
   expect(screen.getByRole("button", { name: "Rename Bob" })).toBeInTheDocument();
 });
 
-test("a playing host's own row renames the host, without userId", () => {
+test("a playing host's own row renames the host: remembered, no userId", () => {
   const send = renderView(lobby({ hostPlays: true, players: [player("host", "Wyatt", { role: "host" })] }));
   openPlayers();
-  // Two ways to the same name: the host's own row, and the "Hosted by" footer.
-  expect(screen.getAllByRole("button", { name: "Edit your name" })).toHaveLength(2);
-  fireEvent.click(screen.getAllByRole("button", { name: "Edit your name" })[0] as HTMLElement);
+  fireEvent.click(screen.getByRole("button", { name: "Edit your name" }));
+  expect(screen.getByRole("dialog", { name: "Rename Wyatt" })).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("What's your name?"), { target: { value: "Wy" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(send).toHaveBeenCalledWith({ type: "set_display_name", displayName: "Wy" });
+  expect(window.localStorage.getItem("schmegettes.displayName")).toBe("Wy");
 });
 
 test("Start closes the rename sheet without saving", () => {
@@ -516,6 +511,191 @@ describe("game options", () => {
     expect(within(sheet).getByRole("radio", { name: "Any" })).toBeChecked();
     fireEvent.click(within(sheet).getByRole("radio", { name: "Hard" }));
     expect(onOptions).toHaveBeenLastCalledWith({ ...DEFAULT_OPTIONS, difficulty: "hard" });
+  });
+});
+
+describe("Start waits for the options to be saved", () => {
+  const REVERTED = "Couldn't save the game options. Start plays the ones shown in ⚙.";
+  const UNKNOWN = "Couldn't save the game options. Starting may use earlier ones.";
+  const ready = (over: Partial<RoomState> = {}) => lobby({ players: [player("a", "Alice")], ...over });
+  const starts = (send: ReturnType<typeof vi.fn>) =>
+    send.mock.calls.filter(([m]) => (m as { type: string }).type === "start_game").length;
+  const gear = () => screen.getByRole("button", { name: "Game options" });
+  const press = () => fireEvent.click(screen.getByRole("button", { name: /^(Start|Resume)$/ }));
+
+  type Props = ComponentProps<typeof HostLobbyView>;
+  function open(first: Partial<Props> = {}) {
+    const send = vi.fn();
+    let props: Props = {
+      code: "K7RXM",
+      joinAddress: "x",
+      state: ready(),
+      send,
+      options: DEFAULT_OPTIONS,
+      onOptions: vi.fn(),
+      saving: true,
+      ...first,
+    };
+    const view = () => (
+      <MantineProvider>
+        <MemoryRouter>
+          <HostLobbyView {...props} />
+        </MemoryRouter>
+      </MantineProvider>
+    );
+    const { rerender, unmount } = render(view());
+    const update = (next: Partial<Props>) => {
+      props = { ...props, ...next };
+      rerender(view());
+    };
+    return { send, update, unmount };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+
+  test("nothing to save: it starts at once", () => {
+    const { send } = open({ saving: false });
+    press();
+    expect(starts(send)).toBe(1);
+  });
+
+  test("held until saved, then it starts by itself, once", () => {
+    const { send, update } = open();
+    press();
+    press();
+    expect(stopNarration).toHaveBeenCalled();
+    expect(starts(send)).toBe(0);
+    expect(gear()).toBeDisabled();
+    update({ saving: false });
+    expect(starts(send)).toBe(1);
+    update({ state: ready({ players: [player("a", "Alice"), player("b", "Bob")] }) });
+    wait(HOLD_START_MS * 2);
+    expect(starts(send)).toBe(1);
+  });
+
+  test.each([
+    ["reverted", REVERTED],
+    ["unknown", UNKNOWN],
+  ] as const)("the save failed (%s): it isn't started, and says so; the next press starts", (problem, text) => {
+    const { send, update } = open();
+    press();
+    update({ saving: false, optionsProblem: problem });
+    expect(starts(send)).toBe(0);
+    expect(screen.getByRole("status")).toHaveTextContent(text);
+    expect(gear()).toBeEnabled();
+    press();
+    expect(starts(send)).toBe(1);
+  });
+
+  test("a save that fails with Start not pressed says so too", () => {
+    open({ saving: false, optionsProblem: "reverted" });
+    expect(screen.getByText(REVERTED)).toBeInTheDocument();
+  });
+
+  test("not confirmed in time: says so, and the next press starts at once", () => {
+    const { send, update } = open();
+    press();
+    wait(HOLD_START_MS - 1);
+    expect(screen.queryByText(UNKNOWN)).toBeNull();
+    wait(1);
+    expect(screen.getByText(UNKNOWN)).toBeInTheDocument();
+    expect(starts(send)).toBe(0);
+    press();
+    expect(starts(send)).toBe(1);
+    update({ saving: false });
+    expect(starts(send)).toBe(1);
+  });
+
+  test("confirmed after that: the message goes, and nothing starts by itself", () => {
+    const { send, update } = open();
+    press();
+    wait(HOLD_START_MS);
+    update({ saving: false });
+    expect(screen.queryByText(UNKNOWN)).toBeNull();
+    expect(starts(send)).toBe(0);
+  });
+
+  test("a new choice gets its own wait", () => {
+    const { send } = open();
+    press();
+    wait(HOLD_START_MS);
+    fireEvent.click(gear());
+    const sheet = screen.getByRole("dialog", { name: "Game options" });
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Hard" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Done" }));
+    expect(screen.queryByText(UNKNOWN)).toBeNull();
+    press();
+    expect(starts(send)).toBe(0);
+    wait(HOLD_START_MS);
+    expect(screen.getByText(UNKNOWN)).toBeInTheDocument();
+  });
+
+  test("the connection drops while held: nothing starts, back or not", () => {
+    const { send, update } = open();
+    press();
+    update({ state: ready({ connection: "reconnecting" }) });
+    update({ state: ready() });
+    update({ saving: false });
+    expect(starts(send)).toBe(0);
+    press();
+    expect(starts(send)).toBe(1);
+  });
+
+  test("the last contestant leaves while held: nothing starts", () => {
+    const { send, update } = open();
+    press();
+    update({ state: lobby() });
+    update({ saving: false });
+    expect(starts(send)).toBe(0);
+  });
+
+  test("someone joins while held: they're in, and it still starts", () => {
+    const { send, update } = open();
+    press();
+    update({ state: ready({ players: [player("a", "Alice"), player("b", "Bob")] }) });
+    update({ saving: false });
+    expect(starts(send)).toBe(1);
+  });
+
+  test("an error already on screen doesn't end the wait; a new one does", () => {
+    const old = { code: "internal" as const, message: "old" };
+    const { send, update } = open({ state: ready({ error: old }) });
+    press();
+    update({ saving: false });
+    expect(starts(send)).toBe(1);
+    cleanup();
+
+    const second = open();
+    press();
+    second.update({ state: ready({ error: { code: "internal", message: "new" } }) });
+    second.update({ saving: false });
+    expect(starts(second.send)).toBe(0);
+  });
+
+  test("gone Home while held: nothing starts", () => {
+    const { send, unmount } = open();
+    press();
+    unmount();
+    wait(HOLD_START_MS);
+    expect(starts(send)).toBe(0);
+  });
+
+  test("a resume lobby doesn't wait, and has nothing to say", () => {
+    const { send } = open({
+      optionsProblem: "unknown",
+      state: ready({
+        resume: { gameId: "g", startedAt: 0, players: [{ userId: "a", displayName: "Alice", score: 0, back: true }] },
+      }),
+    });
+    expect(screen.queryByText(UNKNOWN)).toBeNull();
+    press();
+    expect(starts(send)).toBe(1);
   });
 });
 

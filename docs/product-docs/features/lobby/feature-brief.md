@@ -22,9 +22,9 @@ Every game starts with one person pressing **Host a game** on the device that wi
 
 - Everyone enters a **display name**: the host on the host device, each contestant on their phone.
 - 1–20 characters, trimmed. Prefilled with the name that device used last time, so a returning player taps once.
-- The host's name is shown in the TV's player list (its "Hosted by {name}" footer). Phones don't show it. When the host joins the game, the same name is their contestant name.
+- The TV's player list shows the host's name only when the host joins the game, as their contestant name. Phones don't show it.
 - Two contestants with the same name: the later one is shown as "Name 2". Anyone can edit their own name until the game starts.
-- **The host can edit every name** in the lobby's player list, until Start: their own and each contestant's. The same 1–20 character and "Name 2" rules apply. The renamed player's phone shows the new name at once ("You're in, Dan"). Either side can edit again; the latest edit wins. A rename lasts for this room only: it doesn't change the name the player's device suggests next time.
+- **The host can edit every name** in the lobby's player list, until Start: each contestant's, and their own while they're playing. The same 1–20 character and "Name 2" rules apply. The renamed player's phone shows the new name at once ("You're in, Dan"). Either side can edit again; the latest edit wins. A rename lasts for this room only: it doesn't change the name the player's device suggests next time.
 
 ### Creating a room
 
@@ -62,12 +62,12 @@ The host device is an iPhone in landscape, mirrored to the TV ([gameplay](../gam
 - Shows the **room code**, a **QR code** centered above it, and the join URL in plain text in the top line, where nothing else competes with it.
 - The **QR code** opens `{site}/join/{code}`: the phone lands on this room's microphone step, with no code to type. It's drawn dark on a white square with a quiet margin in every theme, so phone cameras read it off a mirrored TV. The text URL stays for anyone whose camera won't scan.
 - Shows **joined contestants** live, by display name, in the order they joined, with a count against the limit ("3 / 6"). The list is **folded away by default**: a slim "Players 3/6" tab on the right edge, so the code has the full width. A tap opens the list; another folds it. Every lobby opens folded. A join flashes the tab, so the host notices without opening it.
-- The open list is the **player menu**: every name in it has ✎ to edit it until Start ([display names](#display-names)). Its footer says "Hosted by {name}" with ✎, so a host who isn't playing can still edit their own name.
+- The open list is the **player menu**: every name in it has ✎ to edit it until Start ([display names](#display-names)). A host who isn't playing isn't in the list and can't edit their own name there.
 - The lobby **doesn't show the game options**. They're only in the options sheet.
 - **Join** / **Leave**: adds or removes the host as a contestant.
 - **Voice** (🔊, an icon button with no text; its accessible name and tooltip give the voice, "Narrator voice: Norman") opens a list of the Schmegettes voices: Norman (the default), Kristin, and John. The device's built-in voices aren't offered. While the chosen voice downloads, a progress ring fills around the icon. Tapping a voice selects it and plays a sample line on the TV ("Here's Volcanoes for 400."), so the host hears it before Start. It's available only in the lobby. The rules for choosing a voice are in [gameplay](../gameplay/feature-brief.md#the-narrators-voice).
 - **Options** (⚙, an icon button with no text; accessible name and tooltip "Game options") opens the [game options](#game-options).
-- **Start** is enabled once at least **1 contestant** has joined (no hint text while it's disabled), counting the host if they joined, **and the narrator's voice is ready** on the host device. Until the voice is ready, Start reads "Getting Kristin ready… 40%". On a device that can't run the voices, Start stays disabled and the lobby says "This device can't run the Schmegettes narrator. Host from a recent iPhone, iPad or computer." It closes joining, and the room moves to `building_board`. What happens after that belongs to game-history and gameplay.
+- **Start** is enabled once at least **1 contestant** has joined (no hint text while it's disabled), counting the host if they joined, **and the narrator's voice is ready** on the host device. Until the voice is ready, Start reads "Getting Kristin ready… 40%". On a device that can't run the voices, Start stays disabled and the lobby says "This device can't run the Schmegettes narrator. Host from a recent iPhone, iPad or computer." It waits for a [game option](#game-options) still being saved. It closes joining when the game starts, and the room moves to `building_board`. What happens after that belongs to game-history and gameplay.
 
 ### Game options
 
@@ -81,6 +81,7 @@ The host sets how the game plays before Start. **Options** in the lobby opens a 
 | **Default spoken clue value** | **Ask** or **Lowest**. Lowest: a spoken pick of just a category picks the lowest clue left in it ([gameplay](../gameplay/feature-brief.md#the-board-and-control)). Ask: the phone says "Didn't catch the amount." and the player says it again or taps. It was called **Quick picks** (On / Off) before; the saved setting and the `quickPicks` contract field keep that name (Lowest is `true`) | Ask |
 
 - Only the host device sees and changes them, and only in the lobby. They lock at **Start**.
+- **The game plays the options shown at Start, or the host is told it might not.** A press of Start while a change is still being saved waits for it, at most 5 s, then starts by itself. If the save fails, or isn't confirmed in that time, the game doesn't start and the lobby says so; the next press starts it. A failed change goes back to what the room has. Saves go one at a time, so the last choice wins.
 - Nobody else sees them: neither the lobby on the TV nor the phones show the options.
 - The host device **remembers** the last options for the next room it hosts, like the voice. A **Rematch** keeps the room's options; the host can change them in the lobby before pressing Start again.
 - **There's no timer option.** Every game gives 9 s to buzz in, then up to 6 s to begin an answer and 6 s to finish it ([gameplay](../gameplay/feature-brief.md#answering-and-judging)) ([gameplay](../gameplay/feature-brief.md#reading-and-buzzing)). A device or room that saved Relaxed or Fast from before plays with these times; a game already in progress, or one resumed later, keeps the times it started with.
@@ -100,7 +101,7 @@ iPhone and iPad Safari don't let a web page hide the browser's toolbar; only the
 
 ### Joining (contestant phone)
 
-- A player enters the code, **allows the microphone** (a hard stop: nobody plays without it, [gameplay](../gameplay/interaction-design.md#microphone-permission)), then enters their display name.
+- A player enters the code, **allows the microphone** (a hard stop: nobody plays without it, [gameplay](../gameplay/interaction-design.md#microphone-permission)), then enters their display name. Between the two, a guest is offered an account, which they can skip ([accounts](../accounts/feature-brief.md#signing-in-while-joining)).
 - The phone shows "You're in, {name}" and **the buzzer**, which stays on the phone from then until the game ends. In the lobby it's dim, and a tap only animates it (nothing is sent), so players can get a feel for it while they wait.
 
 ### Presence

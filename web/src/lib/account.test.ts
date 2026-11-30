@@ -117,6 +117,18 @@ test("creating an account: a new account is asked for its name", async () => {
   expect(r).toMatchObject({ kind: "ok", result: { needsName: true } });
 });
 
+test.each([
+  ["an error", () => Promise.resolve(reply(500))],
+  ["no answer", () => Promise.reject(new Error("offline"))],
+])("a profile that can't be read (%s) isn't an account without a name", async (_, get) => {
+  mergeReplies(reply(200, { gamesAdded: 0, hostAccessAdded: false, accountWasNew: false }));
+  setCachedAccountName("Wyatt");
+  vi.mocked(api.GET).mockImplementation(get as never);
+  const r = await signIn("sam@x.io", "password123");
+  expect(r).toMatchObject({ kind: "ok", result: { needsName: false } });
+  expect(cachedAccountName()).toBe("Wyatt");
+});
+
 test("no ticket, no sign-in", async () => {
   vi.mocked(api.POST).mockResolvedValue(reply(500) as never);
   expect(await signIn("sam@x.io", "password123")).toEqual({ kind: "error" });

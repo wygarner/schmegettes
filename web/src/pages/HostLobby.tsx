@@ -24,22 +24,15 @@ import { HostLayout } from "../game/HostLayout";
 import { MicGate } from "../game/MicGate";
 import { NarratorVoicePicker, useNarratorStatus } from "../game/NarratorVoicePicker";
 import { isValidName, MAX_NAME, setLastName } from "../lib/displayName";
-import {
-  DEFAULT_OPTIONS,
-  fromRoom,
-  type GameOptions,
-  isDefault,
-  savedOptions,
-  saveOptions,
-  seasonList,
-} from "../lib/gameOptions";
+import { DEFAULT_OPTIONS, type GameOptions } from "../lib/gameOptions";
 import { money } from "../lib/money";
 import { stopNarration } from "../lib/narrator";
 import { fetchNotices, lobbyNotices, type NoticeResponse } from "../lib/notices";
 import { prepareVoice } from "../lib/piper/engine";
 import { contestantCount, type ResumeLobby, type RoomState, useRoom } from "../lib/room";
-import { type RoomJoin, roomByCode, updateRoomOptions } from "../lib/rooms";
+import { type RoomJoin, roomByCode } from "../lib/rooms";
 import { getUserId } from "../lib/supabase";
+import { type OptionsProblem, useGameOptions } from "../lib/useGameOptions";
 import { GoldButton } from "../ui/GoldButton";
 import { HomeButton } from "../ui/HomeButton";
 import { HomeScreenTip } from "../ui/HomeScreenTip";
@@ -100,7 +93,7 @@ export function HostLobby() {
 
 function ConnectedHostLobby({ room }: { room: RoomJoin }) {
   const { state, send } = useRoom(room.gameSocketUrl, room.room.hostUserId);
-  const [options, change] = useGameOptions(room);
+  const { options, change, saving, problem } = useGameOptions(room, state.phase === "lobby");
   const [noticeData, setNoticeData] = useState<NoticeResponse | null>(null);
   const fetchedNotices = useRef(false);
   useEffect(() => {
@@ -126,40 +119,11 @@ function ConnectedHostLobby({ room }: { room: RoomJoin }) {
       send={send}
       options={options}
       onOptions={change}
+      saving={saving}
+      optionsProblem={problem}
       noticeData={noticeData}
     />
   );
-}
-
-/**
- * The room's game options. A new room (still on the defaults) gets the options this device
- * used last. A change shows at once, is saved on the device, and is sent to the server; a
- * refusal puts back what the server has.
- */
-function useGameOptions(room: RoomJoin): [GameOptions, (next: GameOptions) => void] {
-  const roomId = room.room.roomId;
-  const [options, setOptions] = useState(() => fromRoom(room.room));
-  const change = useCallback(
-    (next: GameOptions) => {
-      setOptions(next);
-      saveOptions(next);
-      void updateRoomOptions(roomId, {
-        seasons: seasonList(next.seasons),
-        doubleRound: next.doubleRound,
-        quickPicks: next.quickPicks,
-        difficulty: next.difficulty,
-      }).then((updated) => setOptions(updated ? fromRoom(updated) : fromRoom(room.room)));
-    },
-    [roomId, room.room],
-  );
-  const first = useRef(true);
-  useEffect(() => {
-    if (!first.current) return;
-    first.current = false;
-    const saved = savedOptions();
-    if (room.room.status === "open" && isDefault(fromRoom(room.room)) && !isDefault(saved)) change(saved);
-  }, [room.room, change]);
-  return [options, change];
 }
 
 function Centered({ children }: { children: ReactNode }) {
@@ -178,6 +142,14 @@ const ERRORS: Record<string, string> = {
   not_a_host: "Your host access was removed, so you can't start games.",
 };
 
+/** How long a Start press waits for a save before giving the choice back to the host. */
+export const HOLD_START_MS = 5_000;
+
+const OPTIONS_MESSAGES: Record<OptionsProblem, string> = {
+  reverted: "Couldn't save the game options. Start plays the ones shown in ⚙.",
+  unknown: "Couldn't save the game options. Starting may use earlier ones.",
+};
+
 export function HostLobbyView({
   code,
   joinAddress,
@@ -185,6 +157,8 @@ export function HostLobbyView({
   send,
   options = DEFAULT_OPTIONS,
   onOptions,
+  saving = false,
+  optionsProblem = null,
   noticeData = null,
 }: {
   code: string;
@@ -195,6 +169,9 @@ export function HostLobbyView({
   /** The room's game options and how to change them (absent: no Options button). */
   options?: GameOptions;
   onOptions?: (next: GameOptions) => void;
+  /** A choice isn't known to be saved yet: Start waits for it. */
+  saving?: boolean;
+  optionsProblem?: OptionsProblem | null;
   /** Fetched once by the connected lobby; exposed for focused display tests. */
   noticeData?: NoticeResponse | null;
 }) {
@@ -203,6 +180,10 @@ export function HostLobbyView({
   const [renaming, setRenaming] = useState<{ userId: string | null; current: string } | null>(null);
   const [name, setName] = useState("");
   const [starting, setStarting] = useState(false);
+  // A Start press waiting for the options to be saved, with the error on screen at the press.
+  const [held, setHeld] = useState<{ error: RoomState["error"] } | null>(null);
+  // This choice already used up a press's wait: Start doesn't wait for it again.
+  const [late, setLate] = useState(false);
   // Join asks for the host device's microphone first (nobody plays without it).
   const [askingMic, setAskingMic] = useState(false);
   const joinGame = useCallback(() => {
@@ -224,6 +205,44 @@ export function HostLobbyView({
   useEffect(() => {
     if (state.phase !== "lobby" || state.error) setStarting(false);
   }, [state.phase, state.error]);
+
+  const count = contestantCount(state);
+  const enoughPlayers = count >= 1;
+  // Start waits for the narrator's voice (gameplay feature brief, "Start waits for the voice").
+  const canStart = enoughPlayers && narrator.ready;
+
+  function start() {
+    stopNarration(); // a voice sample still playing
+    setStarting(true);
+    // A resumed game keeps its own options.
+    if (saving && !late && !state.resume) setHeld({ error: state.error });
+    else send({ type: "start_game" });
+  }
+
+  // A held Start goes once the options are saved, or ends: it never goes later by itself.
+  useEffect(() => {
+    if (!held) return;
+    const newError = state.error && state.error !== held.error;
+    const ended = state.phase !== "lobby" || state.connection !== "open" || newError;
+    if (saving && !ended) return;
+    setHeld(null);
+    if (ended || optionsProblem || !canStart) setStarting(false);
+    else send({ type: "start_game" });
+  }, [held, saving, optionsProblem, canStart, state.phase, state.connection, state.error, send]);
+
+  useEffect(() => {
+    if (!held) return;
+    const timer = setTimeout(() => {
+      setHeld(null);
+      setStarting(false);
+      setLate(true);
+    }, HOLD_START_MS);
+    return () => clearTimeout(timer);
+  }, [held]);
+
+  useEffect(() => {
+    if (!saving) setLate(false);
+  }, [saving]);
 
   if (state.connection === "closed") {
     return (
@@ -266,11 +285,7 @@ export function HostLobbyView({
     return <HostGame state={state} send={send} hostUserId={state.hostUserId} />;
   }
 
-  const count = contestantCount(state);
   const full = count >= state.maxPlayers;
-  const enoughPlayers = count >= 1;
-  // Start waits for the narrator's voice (gameplay feature brief, "Start waits for the voice").
-  const canStart = enoughPlayers && narrator.ready;
   const voiceFailed = narrator.status.state === "failed";
   let startLabel = "Start";
   if (enoughPlayers && !narrator.ready && !narrator.unavailable && !voiceFailed) {
@@ -299,6 +314,7 @@ export function HostLobbyView({
     setRenaming(null);
   }
 
+  const problem = optionsProblem ?? (saving && late ? "unknown" : null);
   const warning = noticeData ? lobbyNotices(noticeData.notices, noticeData.serverTime)[0] : undefined;
 
   const stage = (
@@ -338,6 +354,11 @@ export function HostLobbyView({
         {state.rematch && (
           <Text c={SOFT} style={{ fontSize: "clamp(10px, 4.5cqh, 18px)" }}>
             Fresh board: none of tonight's clues come back.
+          </Text>
+        )}
+        {problem && !state.resume && (
+          <Text role="status" fw={600} c="red.3" ta="center" style={{ fontSize: "clamp(11px, 5cqh, 20px)" }}>
+            {OPTIONS_MESSAGES[problem]}
           </Text>
         )}
       </StageBody>
@@ -381,6 +402,7 @@ export function HostLobbyView({
                 color="mauve.1"
                 size={44}
                 aria-label="Game options"
+                disabled={held !== null}
                 onClick={() => setOptionsOpen(true)}
                 style={{ fontSize: 22 }}
               >
@@ -419,7 +441,10 @@ export function HostLobbyView({
             opened={optionsOpen}
             onClose={() => setOptionsOpen(false)}
             options={options}
-            onChange={onOptions}
+            onChange={(next) => {
+              setLate(false);
+              onOptions(next);
+            }}
           />
         )}
         <Group gap="xs" wrap="nowrap" align="center">
@@ -433,15 +458,7 @@ export function HostLobbyView({
               </Button>
             </Group>
           )}
-          <GoldButton
-            disabled={!canStart}
-            loading={starting}
-            onClick={() => {
-              stopNarration(); // a voice sample still playing
-              setStarting(true);
-              send({ type: "start_game" });
-            }}
-          >
+          <GoldButton disabled={!canStart} loading={starting} onClick={start}>
             {state.resume ? "Resume" : startLabel}
           </GoldButton>
         </Group>
@@ -544,7 +561,7 @@ function FoldHeader({ children, onFold }: { children: ReactNode; onFold: () => v
 
 /**
  * The lobby's player list: join order, connected dot, HOST chip, "(reconnecting)". With
- * `onRename` it's the player menu: ✎ on each name, and a "Hosted by" footer with its own ✎.
+ * `onRename` it's the player menu: ✎ on each name.
  */
 function LobbyPlayers({
   state,
@@ -555,7 +572,7 @@ function LobbyPlayers({
   state: RoomState;
   count: number;
   onFold?: () => void;
-  /** The player menu: ✎ on every name, and "Hosted by" ✎ (userId null: the host's own name). */
+  /** The player menu: ✎ on every name (userId null: the playing host's own name). */
   onRename?: (userId: string | null, current: string) => void;
 }) {
   return (
@@ -661,14 +678,6 @@ function LobbyPlayers({
           </ol>
         )}
       </Box>
-      {onRename && (
-        <Group gap={2} wrap="nowrap" px={2} style={{ flexShrink: 0 }}>
-          <Text c={SOFT} size="sm" truncate="end" style={{ flex: 1, minWidth: 0 }}>
-            Hosted by {state.hostDisplayName}
-          </Text>
-          <RenameButton name={state.hostDisplayName} host onClick={() => onRename(null, state.hostDisplayName)} />
-        </Group>
-      )}
     </>
   );
 }

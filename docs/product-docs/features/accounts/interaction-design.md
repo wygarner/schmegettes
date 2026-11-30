@@ -19,6 +19,7 @@ signed in ──browser data lost──▶ guest  (Home: "You've been signed out
 | My games, under the list | "Played without an account. Sign in to keep these on any phone." **Sign in** | Nothing |
 | Stats | "Sign in to see your stats and the leaderboard." **Sign in** | Their stats ([stats and leaderboard](../stats-and-leaderboard/interaction-design.md)) |
 | Host code sheet | "Sign in first so you can host from any device." **Sign in** | Nothing |
+| Join steps on a phone, after the microphone | The [account step](#while-joining-a-room-phone) | Nothing |
 | Lobby, game, end-of-game scoreboard, host device while hosting | Nothing | Nothing |
 
 ## Flows
@@ -57,6 +58,40 @@ signed in ──browser data lost──▶ guest  (Home: "You've been signed out
    - Sign in, nothing to move: "Signed in."
 
 **Forgot password?** replaces the form with: "Ask the person who runs Schmegettes to reset your password. Then sign in and change it on your Account page." and **Back**.
+
+### While joining a room (phone)
+
+Rules: [feature brief](./feature-brief.md#signing-in-while-joining). Built in `web/src/pages/JoinRoom.tsx` and `web/src/ui/AccountStep.tsx`.
+
+```text
+code ─▶ microphone ─▶ account step ──Play as guest────────────────────▶ name ─▶ You're in
+                        │      ▲                                         ▲
+                        │      └─ Not now / ✕                            │
+                        └─ Create account / Sign in (sheet) ─▶ signed in ┤
+                                                                         ├─ already in this room ─▶ their seat
+                                                                         └─ hosts this room ─▶ "You're hosting this room."
+```
+
+```text
+┌────────────────────────────────────┐
+│ ⌂                                  │
+│ ROOM K7RXM                         │
+│ Keep your games                    │
+│ Your history and stats, on any     │
+│ phone.                             │
+│                                    │
+│ [        CREATE ACCOUNT        ]   │
+│ [           Sign in            ]   │
+│                                    │
+│           Play as guest            │
+└────────────────────────────────────┘
+```
+
+1. **Create account** and **Sign in** open the usual sheet on that tab. **Not now**, ✕ or a tap outside returns to this step, but not while it's signing in.
+2. Once signed in, the sheet closes and the name step shows, prefilled with the account's name (or, with none, the last name used here). The toast is "Account created." or the usual sign-in message. A player whose account has no name sees "This will be your account name too." under the field; a new account isn't shown "What should we call you?".
+3. **Play as guest** goes to the name step.
+4. The name step has **‹ Back** to this step for a guest who was shown it. It checks again first: if the guest is in a room by now (a **Join** that worked but whose answer was lost), or we can't tell, Back goes away and **Join** returns the seat. Signed-in players have no Back.
+5. **Signed out unexpectedly:** the title is "You've been signed out", the text "Sign in to get your games back, or play as a guest.", and **Sign in** is the main button, above **Create account**. Signing in clears Home's banner; **Play as guest** leaves it.
 
 ### Save your games (after a game)
 
@@ -130,4 +165,12 @@ Rows and sheets follow the [menu screens](../../architecture/design-system.md#me
 | Admin resets the password | Devices already signed in stay signed in; the new password is needed for the next sign-in. |
 | Admin removes host access | Removed for the account on every device; a game in progress plays to the end ([private access](../private-access/feature-brief.md)). |
 | An in-app browser (Instagram, Messages) | Works the same; its password autofill may be missing. |
+| Joining: the room fills or starts while the player signs in | Join says "This room is full." or "This game has already started." They stay signed in |
+| Joining: sign-in fails, is rate-limited, or the network drops | The error shows in the sheet. **Not now**, then **Play as guest**, always works |
+| Joining: forgot password | **Back**, **Not now**, then **Play as guest**. Signing in later moves tonight's games into the account |
+| Joining: the code turns out to be wrong | Found at **Join**, as today. **Try another code** skips the account step, now signed in |
+| Joining: the account is already in this room on another phone | This phone takes the seat; the other says "You're playing on another device." |
+| Joining: reload or closing the tab on this step | Nothing was joined. The steps start again; a sign-in that finished is kept |
+| Joining: the guest's games couldn't be moved | Same toast and retry as anywhere else; joining goes on |
+| Joining a resume room with the code, signed out | Signing in to the account from the original game takes its seat. **Play as guest** gets "This game is being resumed. Only its players can join." |
 | Tapping a sign-in link while in a room | Not possible: no sign-in entry points in rooms. |

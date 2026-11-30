@@ -66,26 +66,50 @@ export type RoomOptionsPatch = {
   difficulty?: Room["difficulty"];
 };
 
+/** A save with no answer by now has failed: a hung one would hold up newer choices. */
+export const OPTIONS_SAVE_MS = 10_000;
+
 /** Changes the room's game options (host only, before Start). The updated room, or null. */
 export async function updateRoomOptions(roomId: string, options: RoomOptionsPatch): Promise<Room | null> {
-  try {
-    const { data } = await api.PATCH("/v1/rooms/{roomId}", { params: { path: { roomId } }, body: options });
-    return data ?? null;
-  } catch {
-    return null;
-  }
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // Raced, not only aborted: the token is fetched before there's a request to abort.
+  const gaveUp = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      abort.abort();
+      resolve(null);
+    }, OPTIONS_SAVE_MS);
+  });
+  const save = api
+    .PATCH("/v1/rooms/{roomId}", { params: { path: { roomId } }, body: options, signal: abort.signal })
+    .then(
+      ({ data }) => data ?? null,
+      () => null,
+    );
+  const updated = await Promise.race([save, gaveUp]);
+  clearTimeout(timer);
+  return updated;
 }
 
 export type CurrentRoom = ApiComponents["schemas"]["CurrentRoom"];
 
-/** The room this account is in (a game first), for Home's Rejoin card; null when none. */
-export async function currentRoom(): Promise<CurrentRoom | null> {
+export type CurrentRoomLookup = { ok: true; room: CurrentRoom | null } | { ok: false };
+
+/** The room this account is in (a game first), telling "none" from "couldn't find out". */
+export async function lookUpCurrentRoom(): Promise<CurrentRoomLookup> {
   try {
     const { data, response } = await api.GET("/v1/me/current-room");
-    return response.status === 200 && data ? data : null;
+    if (response.status === 200 && data) return { ok: true, room: data };
+    return response.status === 204 ? { ok: true, room: null } : { ok: false };
   } catch {
-    return null;
+    return { ok: false };
   }
+}
+
+/** The room this account is in, for Home's Rejoin card; null when none (or unknown). */
+export async function currentRoom(): Promise<CurrentRoom | null> {
+  const found = await lookUpCurrentRoom();
+  return found.ok ? found.room : null;
 }
 
 /** Opens (or returns) the resume lobby for an abandoned game this account hosted. */

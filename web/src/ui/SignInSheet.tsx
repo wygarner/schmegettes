@@ -39,18 +39,24 @@ const ERRORS: Record<Exclude<SignInResult["kind"], "ok">, string> = {
  * Email and password sign-in (accounts/interaction-design.md). Finishes the sign-in itself:
  * moves this device's games in, asks a new account for its name, and says what happened.
  * Never shown in a room or on a hosting device.
+ *
+ * `joining` (accounts/interaction-design.md, "While joining a room"): the caller asks for the
+ * name and shows the toast, and the sheet can't be closed mid-request, so nobody goes on as a
+ * guest while their identity is changing.
  */
 export function SignInSheet({
   opened,
   onClose,
   onSignedIn,
   variant = "sign-in",
+  joining = false,
 }: {
   opened: boolean;
   onClose: () => void;
   /** Called once signed in (after the name, for a new account). */
-  onSignedIn?: () => void;
+  onSignedIn?: (result: SignedIn, created: boolean) => void;
   variant?: keyof typeof COPY;
+  joining?: boolean;
 }) {
   const [tab, setTab] = useState<Tab>(COPY[variant].tab);
   const [forgot, setForgot] = useState(false);
@@ -72,11 +78,15 @@ export function SignInSheet({
   const ready = looksLikeEmail(email) && password.length >= MIN_PASSWORD;
 
   function done(result: SignedIn, created: boolean) {
-    setToast(signInMessage(result, created));
+    if (!joining) setToast(signInMessage(result, created));
     setPassword("");
-    if (onSignedIn) onSignedIn();
+    if (onSignedIn) onSignedIn(result, created);
     else onClose();
   }
+
+  const close = useCallback(() => {
+    if (!(joining && busy)) onClose();
+  }, [joining, busy, onClose]);
 
   async function submit(event: { preventDefault(): void }) {
     event.preventDefault();
@@ -91,7 +101,7 @@ export function SignInSheet({
       if (r.kind === "wrong-credentials") setPassword("");
       return;
     }
-    if (r.result.needsName) setNaming({ result: r.result, created });
+    if (r.result.needsName && !joining) setNaming({ result: r.result, created });
     else done(r.result, created);
   }
 
@@ -187,7 +197,7 @@ export function SignInSheet({
             ) : (
               <span />
             )}
-            <MenuButton kind="ghost" size="sm" onClick={onClose}>
+            <MenuButton kind="ghost" size="sm" onClick={close}>
               Not now
             </MenuButton>
           </Group>
@@ -203,7 +213,7 @@ export function SignInSheet({
     <>
       <MenuSheet
         opened={opened && naming === null}
-        onClose={onClose}
+        onClose={close}
         title={COPY[variant].title}
         description={forgot ? undefined : COPY[variant].lead}
       >

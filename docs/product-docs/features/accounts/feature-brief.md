@@ -58,20 +58,18 @@ There are two cases. The player sees the same thing in both.
 
 ### When you can sign in
 
-- **Not while in a room** (lobby, game, or the end-of-game scoreboard). Signing in can switch the device to a different player, which would break the room. Sign-in is on Home, My games, Stats, the host code sheet, the Account page, and, *not yet implemented*, the join steps, before the player is in the room.
+- **Not while in a room** (lobby, game, or the end-of-game scoreboard). Signing in can switch the device to a different player, which would break the room. Sign-in is on Home, My games, Stats, the host code sheet, the Account page, and the join steps, before the player is in the room.
 - **Never on the host device's TV view.** The host device is mirrored to the TV, so no sign-in prompt, account screen, or password field appears while it is hosting.
 
 ### Signing in while joining
 
-*Not yet implemented.*
-
 - A guest joining a room on a phone is offered **Create account**, **Sign in**, or **Play as guest**, after the microphone and before the name. One tap on **Play as guest** goes on. Nobody needs an account to play.
 - **Skipped** for a signed-in player, a player already in the room (a reload or **Rejoin**), and a player following a resume invite, whose seat belongs to who they are now. Also skipped when we can't tell who the player is: accounts trouble never blocks joining.
-- **Skipped while the guest is still in another open room or game** (the one Home offers to rejoin). Signing in removes the guest, and its place in that room with it.
+- **Skipped while the guest is still in another open room or game** (the one Home offers to rejoin). Signing in removes the guest, and its place in that room with it. If we can't find out whether it's in one, it's skipped too.
 - Asked on every new join, not remembered. **Play as guest** doesn't hide **Save your games** later.
 - **Signing in never holds a place.** The player isn't in the room until they tap **Join**. If the room fills or starts meanwhile, they see the usual message and stay signed in.
 - **Signing in can return a seat.** If the account is already in this room, the player goes straight back into it, with the score and name they had. If the account is the room's host, they see "You're hosting this room." In a resume room, an account from the original game can take its seat.
-- **One name, asked once.** A new account (or one with no name yet) isn't asked separately. The name it joins with becomes the account's name too. If saving it fails, the player still joins, and the account is asked for a name at its next sign-in.
+- **One name, asked once.** A new account (or one with no name yet) isn't asked separately. The name it joins with becomes the account's name too. It's saved when **Join** is tapped, even if the join is refused. If saving it fails, the player still joins, and the account is asked for a name at its next sign-in.
 - The host device is never asked, including when the host taps **Join** in the lobby.
 
 ### The prompt to save history

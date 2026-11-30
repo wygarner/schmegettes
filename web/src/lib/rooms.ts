@@ -78,14 +78,23 @@ export async function updateRoomOptions(roomId: string, options: RoomOptionsPatc
 
 export type CurrentRoom = ApiComponents["schemas"]["CurrentRoom"];
 
-/** The room this account is in (a game first), for Home's Rejoin card; null when none. */
-export async function currentRoom(): Promise<CurrentRoom | null> {
+export type CurrentRoomLookup = { ok: true; room: CurrentRoom | null } | { ok: false };
+
+/** The room this account is in (a game first), telling "none" from "couldn't find out". */
+export async function lookUpCurrentRoom(): Promise<CurrentRoomLookup> {
   try {
     const { data, response } = await api.GET("/v1/me/current-room");
-    return response.status === 200 && data ? data : null;
+    if (response.status === 200 && data) return { ok: true, room: data };
+    return response.status === 204 ? { ok: true, room: null } : { ok: false };
   } catch {
-    return null;
+    return { ok: false };
   }
+}
+
+/** The room this account is in, for Home's Rejoin card; null when none (or unknown). */
+export async function currentRoom(): Promise<CurrentRoom | null> {
+  const found = await lookUpCurrentRoom();
+  return found.ok ? found.room : null;
 }
 
 /** Opens (or returns) the resume lobby for an abandoned game this account hosted. */

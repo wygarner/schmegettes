@@ -19,7 +19,7 @@ signed in ──browser data lost──▶ guest  (Home: "You've been signed out
 | My games, under the list | "Played without an account. Sign in to keep these on any phone." **Sign in** | Nothing |
 | Stats | "Sign in to see your stats and the leaderboard." **Sign in** | Their stats ([stats and leaderboard](../stats-and-leaderboard/interaction-design.md)) |
 | Host code sheet | "Sign in first so you can host from any device." **Sign in** | Nothing |
-| Join steps on a phone, after the microphone (*not yet implemented*) | The [account step](#while-joining-a-room-phone) | Nothing |
+| Join steps on a phone, after the microphone | The [account step](#while-joining-a-room-phone) | Nothing |
 | Lobby, game, end-of-game scoreboard, host device while hosting | Nothing | Nothing |
 
 ## Flows
@@ -61,7 +61,7 @@ signed in ──browser data lost──▶ guest  (Home: "You've been signed out
 
 ### While joining a room (phone)
 
-*Not yet implemented.* Rules: [feature brief](./feature-brief.md#signing-in-while-joining).
+Rules: [feature brief](./feature-brief.md#signing-in-while-joining). Built in `web/src/pages/JoinRoom.tsx` and `web/src/ui/AccountStep.tsx`.
 
 ```text
 code ─▶ microphone ─▶ account step ──Play as guest────────────────────▶ name ─▶ You're in
@@ -87,7 +87,7 @@ code ─▶ microphone ─▶ account step ──Play as guest──────
 └────────────────────────────────────┘
 ```
 
-1. **Create account** and **Sign in** open the usual sheet on that tab. **Not now**, ✕ or a tap outside returns to this step.
+1. **Create account** and **Sign in** open the usual sheet on that tab. **Not now**, ✕ or a tap outside returns to this step, but not while it's signing in.
 2. Once signed in, the sheet closes and the name step shows, prefilled with the account's name (or, with none, the last name used here). The toast is "Account created." or the usual sign-in message. A player whose account has no name sees "This will be your account name too." under the field; a new account isn't shown "What should we call you?".
 3. **Play as guest** goes to the name step.
 4. The name step has **‹ Back** to this step for a guest who was shown it. Signed-in players have no Back.

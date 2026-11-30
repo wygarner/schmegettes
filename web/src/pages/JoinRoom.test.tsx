@@ -1,13 +1,30 @@
 import { MantineProvider } from "@mantine/core";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { createAccount, currentAccount, setAccountName, signIn } from "../lib/account";
+import { setCachedAccountName, setSignedOutNotice, signedOutNotice } from "../lib/accountFlags";
 import { initialRoom, type RoomState, useRoom } from "../lib/room";
-import { joinRoom, type RoomJoin, type RoomProblem, roomByCode } from "../lib/rooms";
+import {
+  type CurrentRoom,
+  joinRoom,
+  lookUpCurrentRoom,
+  type RoomJoin,
+  type RoomProblem,
+  roomByCode,
+} from "../lib/rooms";
 import { micPermission, onMicPermissionChange, recognitionSupported, requestAnswerPermissions } from "../lib/speech";
+import { getUserId } from "../lib/supabase";
 import { JOIN_ERRORS, JoinRoom } from "./JoinRoom";
 
-vi.mock("../lib/rooms", () => ({ joinRoom: vi.fn(), roomByCode: vi.fn() }));
+vi.mock("../lib/rooms", () => ({ joinRoom: vi.fn(), roomByCode: vi.fn(), lookUpCurrentRoom: vi.fn() }));
+vi.mock("../lib/account", async (original) => ({
+  ...(await original<typeof import("../lib/account")>()),
+  currentAccount: vi.fn(),
+  setAccountName: vi.fn(),
+  signIn: vi.fn(),
+  createAccount: vi.fn(),
+}));
 vi.mock("../lib/supabase", () => ({ getUserId: vi.fn().mockResolvedValue("me") }));
 // The microphone is allowed already unless a test says otherwise.
 vi.mock("../lib/speech", async (original) => ({
@@ -58,13 +75,20 @@ beforeEach(() => {
   vi.mocked(onMicPermissionChange)
     .mockReset()
     .mockReturnValue(() => {});
+  // Signed in, so the account step is skipped, unless a test says otherwise.
+  vi.mocked(currentAccount).mockReset().mockResolvedValue({ kind: "signed-in", name: "Alice" });
+  vi.mocked(lookUpCurrentRoom).mockReset().mockResolvedValue({ ok: true, room: null });
+  vi.mocked(setAccountName).mockReset().mockResolvedValue(true);
+  vi.mocked(signIn).mockReset();
+  vi.mocked(createAccount).mockReset();
+  vi.mocked(getUserId).mockReset().mockResolvedValue("me");
   window.localStorage.clear();
 });
 
-function renderJoin() {
+function renderJoin(path = "/join/K7RXM") {
   render(
     <MantineProvider>
-      <MemoryRouter initialEntries={["/join/K7RXM"]}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/join/:code" element={<JoinRoom />} />
           <Route path="/" element={<p>home</p>} />
@@ -292,5 +316,245 @@ describe("Home", () => {
     await screen.findByLabelText("What's your name?");
     fireEvent.click(screen.getByRole("button", { name: "Home" }));
     expect(await screen.findByText("home")).toBeInTheDocument();
+  });
+});
+
+describe("the account step", () => {
+  const notHere = { ok: false, problem: "room-not-found" } as const;
+  const result = { gamesAdded: 0, needsName: false, mergeFailed: false };
+  const other: CurrentRoom = {
+    kind: "lobby",
+    roomId: "r2",
+    code: "ABCDE",
+    role: "contestant",
+    hostDisplayName: "Dan",
+    playerNames: [],
+  };
+  const invite: CurrentRoom = { ...other, kind: "resume_invite", roomId: "r", code: "K7RXM" };
+
+  beforeEach(() => {
+    vi.mocked(currentAccount).mockResolvedValue({ kind: "guest" });
+    vi.mocked(roomByCode).mockResolvedValue(notHere);
+    vi.mocked(joinRoom).mockResolvedValue({ ok: true, data: room });
+  });
+
+  const step = () => screen.findByRole("button", { name: "Play as guest" });
+
+  /** Fills in and sends the sheet, from the step. */
+  async function submit(button: "Sign in" | "Create account") {
+    await step();
+    fireEvent.click(screen.getByRole("button", { name: button }));
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "sam@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "password123" } });
+    const sheet = screen.getByRole("dialog");
+    const send = [...sheet.querySelectorAll<HTMLElement>("button[type=submit]")][0];
+    if (!send) throw new Error("no submit button");
+    fireEvent.click(send);
+  }
+  const join = () => fireEvent.click(screen.getByRole("button", { name: "Join" }));
+
+  test("a guest gets it after the microphone; Play as guest joins as before", async () => {
+    vi.mocked(micPermission).mockResolvedValue("ask");
+    renderJoin();
+    const allow = await screen.findByRole("button", { name: "Allow microphone" });
+    expect(screen.queryByText("Play as guest")).toBeNull();
+    fireEvent.click(allow);
+    fireEvent.click(await step());
+    fireEvent.change(screen.getByLabelText("What's your name?"), { target: { value: "Alice" } });
+    join();
+    expect(await screen.findByText("You're in, Alice.")).toBeInTheDocument();
+    expect(joinRoom).toHaveBeenCalledWith("K7RXM", "Alice");
+    expect(setAccountName).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["signed in", () => vi.mocked(currentAccount).mockResolvedValue({ kind: "signed-in", name: "Alice" })],
+    ["an account that can't be told", () => vi.mocked(currentAccount).mockResolvedValue(null)],
+    ["no user id", () => vi.mocked(getUserId).mockRejectedValue(new Error("offline"))],
+    ["in another lobby", () => vi.mocked(lookUpCurrentRoom).mockResolvedValue({ ok: true, room: other })],
+    [
+      "in another game",
+      () => vi.mocked(lookUpCurrentRoom).mockResolvedValue({ ok: true, room: { ...other, kind: "game" } }),
+    ],
+    ["a lookup that failed", () => vi.mocked(lookUpCurrentRoom).mockResolvedValue({ ok: false })],
+  ])("skipped: %s", async (_, arrange) => {
+    arrange();
+    renderJoin();
+    expect(await screen.findByLabelText("What's your name?")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "‹ Back" })).toBeNull();
+  });
+
+  test("skipped: already in this room", async () => {
+    vi.mocked(roomByCode).mockResolvedValue({ ok: true, data: room });
+    renderJoin();
+    expect(await screen.findByText("You're in, Alice.")).toBeInTheDocument();
+  });
+
+  test("skipped: a resume invite's link", async () => {
+    renderJoin("/join/K7RXM?resume=1");
+    expect(await screen.findByText("You're in, Alice.")).toBeInTheDocument();
+  });
+
+  test("not skipped: a guest whose only room is a resume invite", async () => {
+    vi.mocked(lookUpCurrentRoom).mockResolvedValue({ ok: true, room: invite });
+    renderJoin();
+    expect(await step()).toBeInTheDocument();
+  });
+
+  test("Back is there for a guest, and clears the problem", async () => {
+    vi.mocked(joinRoom).mockResolvedValue({ ok: false, problem: "room-full" });
+    renderJoin();
+    fireEvent.click(await step());
+    fireEvent.change(screen.getByLabelText("What's your name?"), { target: { value: "Alice" } });
+    join();
+    await screen.findByText(JOIN_ERRORS["room-full"]);
+    fireEvent.click(screen.getByRole("button", { name: "‹ Back" }));
+    fireEvent.click(await step());
+    expect(screen.queryByText(JOIN_ERRORS["room-full"])).toBeNull();
+  });
+
+  test("signed in: the name step, with the account's name", async () => {
+    vi.mocked(signIn).mockImplementation(async () => {
+      setCachedAccountName("Sam");
+      return { kind: "ok", result: { ...result, gamesAdded: 2 } };
+    });
+    renderJoin();
+    await submit("Sign in");
+    expect(await screen.findByLabelText("What's your name?")).toHaveValue("Sam");
+    expect(screen.getByText("Signed in. Added 2 games from this phone.")).toBeInTheDocument();
+    expect(screen.queryByText("This will be your account name too.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "‹ Back" })).toBeNull();
+    join();
+    await screen.findByText("You're in, Alice.");
+    expect(setAccountName).not.toHaveBeenCalled();
+  });
+
+  test("signed in to a player already here: their seat, as that player, with no name", async () => {
+    vi.mocked(signIn).mockImplementation(async () => {
+      vi.mocked(roomByCode).mockResolvedValue({ ok: true, data: room });
+      vi.mocked(getUserId).mockResolvedValue("sam");
+      return { kind: "ok", result };
+    });
+    vi.mocked(useRoom).mockReturnValue({
+      state: {
+        ...inLobby,
+        players: [
+          { userId: "me", displayName: "Alice", role: "contestant", score: 0, connected: true },
+          { userId: "sam", displayName: "Sam", role: "contestant", score: 0, connected: true },
+        ],
+      },
+      send: vi.fn(),
+      leave: vi.fn(),
+    });
+    renderJoin();
+    await submit("Sign in");
+    expect(await screen.findByText("You're in, Sam.")).toBeInTheDocument();
+    expect(screen.getByText("Signed in.")).toBeInTheDocument();
+    expect(joinRoom).not.toHaveBeenCalled();
+  });
+
+  test("signed in to the host's account: the host link", async () => {
+    vi.mocked(signIn).mockImplementation(async () => {
+      vi.mocked(roomByCode).mockResolvedValue({ ok: true, data: room });
+      vi.mocked(getUserId).mockResolvedValue("host");
+      return { kind: "ok", result };
+    });
+    renderJoin();
+    await submit("Sign in");
+    expect(await screen.findByText("You're hosting this room.")).toBeInTheDocument();
+  });
+
+  test("signed in to a player this room is being resumed for: straight into the seat", async () => {
+    vi.mocked(signIn).mockImplementation(async () => {
+      vi.mocked(lookUpCurrentRoom).mockResolvedValue({ ok: true, room: invite });
+      return { kind: "ok", result };
+    });
+    renderJoin("/join/k7rxm");
+    await submit("Sign in");
+    expect(await screen.findByText("You're in, Alice.")).toBeInTheDocument();
+    expect(joinRoom).toHaveBeenCalledOnce();
+  });
+
+  test("a resume seat that's refused shows why on the name step", async () => {
+    vi.mocked(joinRoom).mockResolvedValue({ ok: false, problem: "not-in-game" });
+    vi.mocked(signIn).mockImplementation(async () => {
+      vi.mocked(lookUpCurrentRoom).mockResolvedValue({ ok: true, room: invite });
+      return { kind: "ok", result };
+    });
+    renderJoin();
+    await submit("Sign in");
+    expect(await screen.findByText(JOIN_ERRORS["not-in-game"])).toBeInTheDocument();
+    expect(screen.getByLabelText("What's your name?")).toBeInTheDocument();
+  });
+
+  test("a new account takes the name it joins with, asked once", async () => {
+    vi.mocked(createAccount).mockResolvedValue({ kind: "ok", result: { ...result, needsName: true } });
+    renderJoin();
+    await submit("Create account");
+    const input = await screen.findByLabelText("What's your name?");
+    expect(screen.getByText("Account created.")).toBeInTheDocument();
+    expect(screen.getByText("This will be your account name too.")).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: "Sam" } });
+    join();
+    expect(await screen.findByText("You're in, Alice.")).toBeInTheDocument();
+    expect(setAccountName).toHaveBeenCalledExactlyOnceWith("Sam");
+  });
+
+  test("a name that can't be saved, or never answers, doesn't hold up joining", async () => {
+    vi.mocked(setAccountName).mockReturnValue(new Promise(() => {}));
+    vi.mocked(createAccount).mockResolvedValue({ kind: "ok", result: { ...result, needsName: true } });
+    renderJoin();
+    await submit("Create account");
+    fireEvent.change(await screen.findByLabelText("What's your name?"), { target: { value: "Sam" } });
+    join();
+    expect(await screen.findByText("You're in, Alice.")).toBeInTheDocument();
+  });
+
+  test("a refused join still saves the name, once; a failed save is tried again", async () => {
+    vi.mocked(joinRoom).mockResolvedValue({ ok: false, problem: "room-full" });
+    vi.mocked(setAccountName).mockResolvedValueOnce(false);
+    vi.mocked(createAccount).mockResolvedValue({ kind: "ok", result: { ...result, needsName: true } });
+    renderJoin();
+    await submit("Create account");
+    fireEvent.change(await screen.findByLabelText("What's your name?"), { target: { value: "Sam" } });
+    join();
+    await screen.findByText(JOIN_ERRORS["room-full"]);
+    expect(screen.getByText("This will be your account name too.")).toBeInTheDocument();
+    join();
+    await waitFor(() => expect(screen.queryByText("This will be your account name too.")).toBeNull());
+    await screen.findByText(JOIN_ERRORS["room-full"]);
+    join();
+    await waitFor(() => expect(joinRoom).toHaveBeenCalledTimes(3));
+    expect(setAccountName).toHaveBeenCalledTimes(2);
+  });
+
+  test("a merge that failed says so, even for a new account", async () => {
+    vi.mocked(createAccount).mockResolvedValue({ kind: "ok", result: { ...result, mergeFailed: true } });
+    renderJoin();
+    await submit("Create account");
+    expect(await screen.findByText(/couldn't be added yet/)).toBeInTheDocument();
+  });
+
+  test("a failed sign-in says so, and the guest can still play", async () => {
+    vi.mocked(signIn).mockResolvedValue({ kind: "rate-limited" });
+    renderJoin();
+    await submit("Sign in");
+    expect(await screen.findByText("Too many tries. Wait a few minutes and try again.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    fireEvent.click(await step());
+    expect(screen.getByLabelText("What's your name?")).toBeInTheDocument();
+  });
+
+  test("signed out unexpectedly, found while loading: leads with Sign in; a guest keeps the notice", async () => {
+    vi.mocked(getUserId).mockImplementation(async () => {
+      setSignedOutNotice(true);
+      return "me";
+    });
+    renderJoin();
+    expect(await screen.findByText("You've been signed out")).toBeInTheDocument();
+    const names = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(names.indexOf("Sign in")).toBeLessThan(names.indexOf("Create account"));
+    fireEvent.click(await step());
+    expect(signedOutNotice()).toBe(true);
   });
 });

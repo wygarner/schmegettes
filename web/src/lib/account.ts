@@ -31,16 +31,26 @@ export function looksLikeEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
 
+/** The signed-in player's profile, caching the account's name. Undefined when it can't be read. */
+async function loadMe() {
+  const { data: me } = await api.GET("/v1/me");
+  if (me) setCachedAccountName(me.accountName ?? null);
+  return me;
+}
+
 /** Who this device is, without creating a guest. Null while that can't be told. */
 export async function currentAccount(): Promise<Account | null> {
   try {
     const { data } = await supabase.auth.getSession();
     const user = data.session?.user;
     if (!user || user.is_anonymous) return { kind: "guest" };
-    const { data: me } = await api.GET("/v1/me");
-    const name = me?.accountName ?? null;
-    if (me) setCachedAccountName(name);
-    return { kind: "signed-in", name, showOnLeaderboard: me?.showOnLeaderboard ?? true, isAdmin: me?.isAdmin === true };
+    const me = await loadMe();
+    return {
+      kind: "signed-in",
+      name: me?.accountName ?? null,
+      showOnLeaderboard: me?.showOnLeaderboard ?? true,
+      isAdmin: me?.isAdmin === true,
+    };
   } catch {
     return null;
   }
@@ -126,8 +136,9 @@ export async function finishSignIn(): Promise<SignedIn> {
   setSignedOutNotice(false);
   clearSavePrompt();
   const { gamesAdded, failed } = await redeemTicket();
-  const account = await currentAccount();
-  const needsName = account?.kind === "signed-in" && account.name === null;
+  // Only a profile that was read can lack a name: one that wasn't may have a name to keep.
+  const me = await loadMe().catch(() => undefined);
+  const needsName = me !== undefined && (me.accountName ?? null) === null;
   return { gamesAdded, needsName, mergeFailed: failed };
 }
 

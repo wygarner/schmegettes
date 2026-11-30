@@ -544,7 +544,7 @@ function FoldHeader({ children, onFold }: { children: ReactNode; onFold: () => v
 
 /**
  * The lobby's player list: join order, connected dot, HOST chip, "(reconnecting)". With
- * `onRename` it's the player menu: ✎ on each name, and a "Hosted by" footer with its own ✎.
+ * `onRename` it's the player menu: ✎ on each name.
  */
 function LobbyPlayers({
   state,
@@ -555,7 +555,7 @@ function LobbyPlayers({
   state: RoomState;
   count: number;
   onFold?: () => void;
-  /** The player menu: ✎ on every name, and "Hosted by" ✎ (userId null: the host's own name). */
+  /** The player menu: ✎ on every name (userId null: the playing host's own name). */
   onRename?: (userId: string | null, current: string) => void;
 }) {
   return (

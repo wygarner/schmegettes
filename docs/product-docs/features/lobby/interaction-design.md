@@ -5,7 +5,7 @@
 | Route | Device | Shows |
 |---|---|---|
 | `/` | any | **Host a game**, code field + **Join** (exists today) |
-| `/host/{code}` | host device (TV) | Lobby: code, QR code, join URL, the player menu (folded away until opened; names and host name editable), **Join**, **Start** |
+| `/host/{code}` | host device (TV) | Lobby: code, QR code, join URL, the player menu (folded away until opened; names editable), **Join**, **Start** |
 | `/join/{code}` | phone | Name entry, then "You're in" |
 
 ## States of a room (lobby part)
@@ -54,19 +54,19 @@ Laid out for an iPhone in landscape (844 × 390 target, no scrolling down to 667
 │                    │ QR    │                      │  ● Alice        ✎ │
 │                    └───────┘                      │  ◌ Bob (reconn…)✎ │
 │                   K 7 R X M                       │                   │
-│                                                   │  Hosted by Wyatt ✎│
+│                                                   │                   │
 │  [ Leave ]                     🔊  ⚙   [ Start ]  │                   │
 └───────────────────────────────────────────────────┴───────────────────┘
 ```
 
 - The code is the widest thing on screen (Oswald, readable at 3 m): each letter in gold on its own board-blue tile. The **QR code** is centered above it. They share the stage's height: the QR about 30 % (at least 110 px at 844 × 390, at least 88 px at 667 × 320), the code tiles about 26 %, so the tiles are shorter than they were before the QR. A line under the code (the rematch's "Fresh board…", the resume lobby's "Resuming the game from…", or the narrator notice) still fits at 667 × 320; the QR gives up height first, never below its minimum. It's dark modules on a white square with a 4-module quiet margin, in every theme. Its accessible name is "QR code to join room K7RXM". It encodes `{site}/join/{code}`, with the full origin of the environment it runs on (staging's QR opens staging).
-- **Top line:** "SCHMEGETTES" on the left, "Join at {site}/join" on the right, where "Hosted by" used to be. `{site}` is the host name without `https://` (`schmegettes.app`). Folded, the code and QR have the stage's full width.
+- **Top line:** "SCHMEGETTES" on the left, "Join at {site}/join" on the right. `{site}` is the host name without `https://` (`schmegettes.app`). Folded, the code and QR have the stage's full width.
 - **No options line.** Nothing under the code: the game options show only in their sheet.
 - **Players tab.** Folded, the right edge shows a tab about 40 px wide with "Players" and the count ("3/6"). A tap anywhere on it opens the column (about 28% of the width, as in the game) with the list. **›** in the column's header, or a tap on the header, folds it again. The lobby always opens folded: on Home → Host a game, on a reload, and on a rematch. The choice isn't remembered.
 - **A new player** animates into the list when it's open, without a sound. Folded, the count changes and the tab flashes gold once (0.6 s), so the host notices without opening it. With reduced motion turned on, the count just changes.
 - **No buzzer in the lobby on the host device.** The host's buzzer appears in the player column at Start, when the column comes back for the game. Phones keep their dim lobby buzzer.
 - **Player menu.** Every row in the open list has **✎** at its right end (44 × 44 px tap target), until Start. Tapping it opens the same "What's your name?" sheet as Home's, titled "Rename Alice", prefilled with the current name, with **Save** and **Cancel**. Save updates the list, the TV and that player's phone at once. A disconnected player can be renamed too; their phone shows the new name when it reconnects.
-- **"Hosted by {name}" ✎** is the list's footer. It edits the host name, whether or not the host is playing. When the host plays, their row's ✎ does the same: one name, both places.
+- **The host's own name:** when the host plays, their row's ✎ edits the host name. A host who isn't playing has no row, so no ✎.
 - **Start**: primary button. It is disabled while nobody has joined, with no hint text. A playing host counts.
 - **Join** (secondary) adds the host to the list at once, under their host name, tagged HOST, and the button becomes **Leave**. Joining doesn't open the column.
 - **🔊** (icon button, no text) opens the narrator voice picker (below). Its accessible name and hover tooltip are "Narrator voice: Norman". While the chosen voice downloads, a progress ring fills around the icon, and **Start** reads "Getting Kristin ready… 40%" and is disabled.

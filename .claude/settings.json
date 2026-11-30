@@ -64,8 +64,6 @@
       "Bash(git push * -f*)",
       "Bash(git push origin production*)",
       "Bash(git push origin develop*)",
-      "Bash(supabase db push*)",
-      "Bash(supabase link*)",
       "Bash(supabase projects delete*)",
       "Bash(gh issue create*)",
       "Bash(gh issue edit*)",

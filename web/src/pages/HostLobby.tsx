@@ -661,14 +661,6 @@ function LobbyPlayers({
           </ol>
         )}
       </Box>
-      {onRename && (
-        <Group gap={2} wrap="nowrap" px={2} style={{ flexShrink: 0 }}>
-          <Text c={SOFT} size="sm" truncate="end" style={{ flex: 1, minWidth: 0 }}>
-            Hosted by {state.hostDisplayName}
-          </Text>
-          <RenameButton name={state.hostDisplayName} host onClick={() => onRename(null, state.hostDisplayName)} />
-        </Group>
-      )}
     </>
   );
 }

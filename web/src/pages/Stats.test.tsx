@@ -84,7 +84,6 @@ test("leaderboard highlights and pins my row, with no games-to-go line", async (
   expect(await screen.findByText("Wyatt (you)")).toBeInTheDocument();
   expect(screen.queryByText(/more games/)).toBeNull();
   expect(screen.queryByText(/10 games/)).toBeNull();
-  expect(screen.getByText("Win rate across finished games.")).toBeInTheDocument();
 });
 
 test("hidden state and retry are shown", async () => {

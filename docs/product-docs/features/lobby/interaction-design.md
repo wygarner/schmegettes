@@ -117,6 +117,14 @@ Rules: [lobby feature brief](./feature-brief.md#game-options).
 - **Double Schmegettes:** a switch. The line beside it says "Two boards, then Final" or "One board, then Final".
 - **Default spoken clue value:** a two-way segmented control, **Ask** (default) or **Lowest**. No line under it.
 - Changes apply as they're made; **Done** or a tap outside closes the sheet.
+- **A change that couldn't be saved** shows one line under the code, pressed Start or not, and ⚙ shows what the room has:
+
+  | Situation | Line |
+  |---|---|
+  | The room's options were read again | "Couldn't save the game options. Start plays the ones shown in ⚙." |
+  | They couldn't be read, or a save isn't confirmed 5 s after Start was pressed | "Couldn't save the game options. Starting may use earlier ones." |
+
+  It goes away with a new change, a save that works, or the game starting. It never shows in a resume lobby, whose game keeps its own options.
 - Laid out for 844 × 390 without scrolling, like every host screen.
 
 ### Home Screen tip (iPhone and iPad Safari only)
@@ -141,7 +149,7 @@ A slim banner across the top of the host lobby's stage, above the title. ✕ hid
 
 ### Start (host device)
 
-1. Host presses **Start** (1 or more contestants). The button shows a spinner, and joining closes immediately.
+1. Host presses **Start** (1 or more contestants). The button shows a spinner, and joining closes immediately. While a game option is still being saved, the spinner shows and ⚙ is dimmed until it's saved, at most 5 s; then the game starts by itself, or the line above shows. Joining stays open until then. If the host's connection drops or they go Home while it waits, the game isn't started.
 2. TV and phones go to `building_board`.
 
 ### Playing on the host device (in game)

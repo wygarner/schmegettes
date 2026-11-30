@@ -66,14 +66,29 @@ export type RoomOptionsPatch = {
   difficulty?: Room["difficulty"];
 };
 
+/** A save with no answer by now has failed: a hung one would hold up newer choices. */
+export const OPTIONS_SAVE_MS = 10_000;
+
 /** Changes the room's game options (host only, before Start). The updated room, or null. */
 export async function updateRoomOptions(roomId: string, options: RoomOptionsPatch): Promise<Room | null> {
-  try {
-    const { data } = await api.PATCH("/v1/rooms/{roomId}", { params: { path: { roomId } }, body: options });
-    return data ?? null;
-  } catch {
-    return null;
-  }
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // Raced, not only aborted: the token is fetched before there's a request to abort.
+  const gaveUp = new Promise<null>((resolve) => {
+    timer = setTimeout(() => {
+      abort.abort();
+      resolve(null);
+    }, OPTIONS_SAVE_MS);
+  });
+  const save = api
+    .PATCH("/v1/rooms/{roomId}", { params: { path: { roomId } }, body: options, signal: abort.signal })
+    .then(
+      ({ data }) => data ?? null,
+      () => null,
+    );
+  const updated = await Promise.race([save, gaveUp]);
+  clearTimeout(timer);
+  return updated;
 }
 
 export type CurrentRoom = ApiComponents["schemas"]["CurrentRoom"];

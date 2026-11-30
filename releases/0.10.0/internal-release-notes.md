@@ -30,10 +30,11 @@ None changed. Only `web` changes for players; the game server and API are rebuil
 - **A very late option save** can reach the server after the lobby gave up on it, so "Start plays the ones shown in ⚙" can be wrong. Very unlikely; accepted in GH-370.
 - **Two quick option changes, then Home** before the first is saved: the second isn't sent.
 - **⚙ shows in a resume lobby** though the docs say it doesn't (from reading the code); changing options there has no effect.
-- **Faro on staging** (from 0.9.0): the browser refused sends to the Grafana Faro collector. Not known to be fixed, and production wasn't recorded as checked. Until it is, don't rely on browser errors in the health check.
+- **Faro on staging** (from 0.9.0): the browser refused sends to the Grafana Faro collector. On 2026-11-30 the collector still didn't allow a preflight from `staging.schmegettes.app`; it accepted one from `schmegettes.app`. Not yet a task.
 
 ## After deploy
 - **Production health** (release-strategy.md step 6): uptime checks green, and no new server errors, client errors, room crashes or stuck phases since the deploy annotation.
-- **Production health confirmed by Wyatt:** pending (the sign-off merges only after it). The sign-offs for 0.8.0 and 0.9.0 are also still pending.
+- **Deployed on 2026-11-30** by `deploy-prod.yml` run 46467371545 at `d57870a` (the merge of #374), after Wyatt approved the `production` environment. api, game and web deployed, with no migrations to apply; the deployed-commit check passed for all three (`schmegettes-api-prod.fly.dev`, `schmegettes-game-prod.fly.dev`, `schmegettes.app` all report `d57870a`); deploy annotation written to Grafana.
+- **Production health confirmed by Wyatt** on 2026-11-30. No evidence of the production smoke or the iPhone Safari check was recorded with it. The sign-offs for 0.8.0 and 0.9.0 are also still pending.
 - **Production smoke** with QA accounts, within the production rules.
 - **Post What's new** from the production Admin page, using `user-release-notes.md`.

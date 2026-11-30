@@ -1181,6 +1181,193 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v1/admin/app-admins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everyone with the app's Admin screen only, newest first (grantors only) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description App admins */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            appAdmins: components["schemas"]["AppAdmin"][];
+                        };
+                    };
+                };
+                404: components["responses"]["Problem"];
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        put?: never;
+        /**
+         * Make the looked-up account an app admin (grantors only)
+         * @description Repeating it is safe. Granted only while the account still has that email.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        userId: string;
+                        email: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The app admin, added now or before */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AppAdmin"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                /** @description The account is gone or has another email (`account-changed`), or is a full admin (`already-admin`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/app-admins/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The account with exactly this email, to check before granting (grantors only) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        email: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The account */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AppAdminCandidate"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                /** @description The account is already an admin of some kind (`already-admin`) */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                /** @description No account has that email (`no-account`) */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["Problem"];
+                    };
+                };
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/app-admins/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take the app's Admin screen away (grantors only) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Problem"];
+                404: components["responses"]["Problem"];
+                429: components["responses"]["RateLimited"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/cleanup-runs": {
         parameters: {
             query?: never;
@@ -1786,8 +1973,13 @@ export interface components {
             accountName: string | null;
             /** @description Whether this account appears after it has ten counted games; true for guests and new profiles */
             showOnLeaderboard: boolean;
-            /** @description Present, and true, only for an account on the admin list (the web app's Admin row). Absent for everyone else */
+            /** @description Present, and true, only for an admin of any level (the web app's Admin row). Absent for everyone else */
             isAdmin?: boolean;
+            /**
+             * @description Present only for an admin. app can use the host code only; grantor is a full admin who can also add and remove app admins
+             * @enum {string}
+             */
+            adminLevel?: "app" | "full" | "grantor";
         };
         AnswerRecord: {
             right: number | null;
@@ -2025,6 +2217,32 @@ export interface components {
             hostSince: string;
             note: string | null;
         };
+        /** @description An account that can read and rotate the host code in the app, and nothing else */
+        AppAdmin: {
+            /** Format: uuid */
+            userId: string;
+            /** @description The account's name; null when it has none */
+            name: string | null;
+            email: string;
+            /** Format: date-time */
+            addedAt: string;
+            /** @description Who added them; null when that account was deleted */
+            addedBy: {
+                name: string | null;
+            } | null;
+        };
+        AppAdminCandidate: {
+            /** Format: uuid */
+            userId: string;
+            /** @description The account's name; null when it has none */
+            name: string | null;
+            email: string;
+            /**
+             * Format: date-time
+             * @description When the account was created
+             */
+            createdAt: string;
+        };
         CleanupRun: {
             /** Format: date-time */
             runAt: string;
@@ -2086,6 +2304,7 @@ export interface components {
             /** Format: uuid */
             userId: string;
             isAnonymous: boolean;
+            /** @description Full admin; an app admin is false */
             isAdmin: boolean;
             /**
              * Format: date-time

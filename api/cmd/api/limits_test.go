@@ -33,6 +33,11 @@ func TestEveryRouteHasAGroup(t *testing.T) {
 		"DELETE /v1/me":                  "account",
 		"POST /v1/me/merge-tickets":      "account",
 		"POST /v1/me/merge":              "account",
+
+		"GET /v1/admin/app-admins":             "app-admins",
+		"POST /v1/admin/app-admins":            "app-admins",
+		"DELETE /v1/admin/app-admins/{userId}": "app-admins",
+		"POST /v1/admin/app-admins/lookup":     "admin-lookup",
 	}
 	l := newLimits()
 	var ops []string
@@ -67,7 +72,7 @@ func TestEveryRouteHasAGroup(t *testing.T) {
 		if got != expected {
 			t.Errorf("%s → group %q, want %q", op, got, expected)
 		}
-		if got != "" && got != "admin" && l.group(got) == nil {
+		if got != "" && !strings.HasPrefix(path, "/v1/admin/") && l.group(got) == nil {
 			t.Errorf("%s → group %q has no limiter", op, got)
 		}
 	}

@@ -30,8 +30,9 @@ type Profile struct {
 	DisplayName       string
 	AccountName       *string
 	ShowOnLeaderboard bool
-	// IsAdmin: the caller is on the admin list (private.caller_is_admin), for the web app's Admin row.
-	IsAdmin bool
+	// AdminLevel: app, full, or grantor (private.caller_admin_level), for the web app's Admin
+	// screens; empty when the caller isn't an admin.
+	AdminLevel string
 }
 
 // MergeResult is what moving a guest into an account changed.
@@ -64,7 +65,7 @@ func (s PGStore) Profile(ctx context.Context, c auth.Claims) (Profile, error) {
 }
 
 func readProfile(ctx context.Context, tx pgx.Tx, p *Profile) error {
-	if err := tx.QueryRow(ctx, "select private.caller_is_admin()").Scan(&p.IsAdmin); err != nil {
+	if err := tx.QueryRow(ctx, "select coalesce(private.caller_admin_level(), '')").Scan(&p.AdminLevel); err != nil {
 		return err
 	}
 	err := tx.QueryRow(ctx,

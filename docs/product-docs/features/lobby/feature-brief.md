@@ -100,7 +100,7 @@ iPhone and iPad Safari don't let a web page hide the browser's toolbar; only the
 
 ### Joining (contestant phone)
 
-- A player enters the code, **allows the microphone** (a hard stop: nobody plays without it, [gameplay](../gameplay/interaction-design.md#microphone-permission)), then enters their display name.
+- A player enters the code, **allows the microphone** (a hard stop: nobody plays without it, [gameplay](../gameplay/interaction-design.md#microphone-permission)), then enters their display name. *Not yet implemented:* between the two, a guest is offered an account, which they can skip ([accounts](../accounts/feature-brief.md#signing-in-while-joining)).
 - The phone shows "You're in, {name}" and **the buzzer**, which stays on the phone from then until the game ends. In the lobby it's dim, and a tap only animates it (nothing is sent), so players can get a feel for it while they wait.
 
 ### Presence

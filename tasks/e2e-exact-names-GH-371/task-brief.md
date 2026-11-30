@@ -66,3 +66,6 @@ None.
 ## Docs to update
 
 None. `testing-strategy.md` doesn't describe locators.
+
+## Branch
+`bug-fix/GH-371-e2e-exact-names`, from and into `develop`

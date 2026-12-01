@@ -33,7 +33,7 @@ Production keeps two apps. Its only change is `game` memory.
 4. **Start and stop commands.** `mise run staging:start` and `mise run staging:stop`, through one script that only accepts the staging app. Start waits for both `/healthz`, 60 s at most. The token comes from the environment.
 5. **E2E** (`e2e.yml`). A separate job starts staging before the suite. The Fly token is in that job only, never in the job that runs npm packages.
 6. **Alerts** (`ops/grafana/alerts.tf`). Create "Uptime check failing" only for environments present in `health_targets`; today its `no_data_state = "Alerting"` would page for staging forever. Other staging rules treat missing data as OK and stay.
-7. **Production memory** (`game/fly.toml`): 512 MB to 256 MB, with `GOMEMLIMIT=200MiB` in `[env]`. **Its own commit, last**, made only after the memory check below passes on staging. `game/fly.toml` becomes production only, and its header says so; likewise `api/fly.toml`.
+7. **Production memory** (`game/fly.toml`): 512 MB to 256 MB, with `GOMEMLIMIT=200MiB` in `[env]`. **Its own commit, after the memory check passes** (Test plan). `game/fly.toml` becomes production only, and its header says so; likewise `api/fly.toml`.
 8. **CI** (`ci.yml` boot job): build the staging image and check both `/healthz`, as it does for the two images today.
 9. **Docs** (below).
 
@@ -56,20 +56,21 @@ No change in `shared/`. `game_socket_url` already comes from configuration (`GAM
 | ops | The existing Terraform check | `grafana-check.yml` on the PR |
 | web | CSP keeps `wss://host:8443` as an origin with its port | `mise run test:web -- scripts/vercel-deploy.test.ts` |
 
+**Memory check** (local, decided 2026-12-01; before the PR opens). Run the built `game` image with `--memory=256m --memory-swap=256m --cpus=1` and `GOMEMLIMIT=200MiB`, against the local Supabase database, with telemetry exported to a local collector. Drive 50 games of 6 phones and a TV for 30 minutes, at a realistic pace. It passes if the container's memory stays under 180 MB, it is never killed for memory, and no client is dropped as too slow. The driver and its data stay local; nothing it needs (test players, a catalog) goes to a hosted project. Record the peak, commit and method on the PR. If it fails, leave out subtask 7, stop and report: production at 512 MB doesn't fit $5.
+
+A pass is evidence, not proof: Fly's network and CPU aren't included.
+
 ## Rollout (by Wyatt Garner; agents never run these)
 
 1. List every app and machine; remove an old remote builder, if there is one.
 2. Copy any secret only the staging `game` app has to `schmegettes-api-staging`. `DATABASE_URL`, `SUPABASE_*`, `ALLOWED_ORIGINS` are expected there already. Stage `GAME_SOCKET_BASE_URL=wss://schmegettes-api-staging.fly.dev:8443`.
 3. In the GitHub Environment `staging` and the operator copy: `GAME_SOCKET_ORIGIN=wss://schmegettes-api-staging.fly.dev:8443`, `GAME_VERSION_URL=https://schmegettes-api-staging.fly.dev:8443/version`.
 4. Remove `staging` from `HEALTH_TARGETS` and run the grafana workflow.
-5. Merge the PR **without subtask 7**. Staging deploys. Until then, staging's game socket fails for a few minutes.
+5. Merge the PR. Staging deploys. Between step 3 and the end of that deploy, staging's game socket may fail for a few minutes.
 6. Check E2E, a game on phones, idle stop, and sockets holding the machine up. Then destroy the machine in `schmegettes-game-staging`; keep the empty app until production has been released once.
-7. Run the memory check: 50 games on staging for 30 minutes, `game` under 180 MB. It may be part of `staging-load-test`, with that task's free-allowance rules.
-8. Merge subtask 7 (a second PR; see the note), release production with no games in progress.
-9. Switch to Free on Fly's Billing page. Doing it earlier would go over $5 and bill the whole month.
-10. Read usage weekly for a month. Over the projection: keep staging stopped.
-
-**Note:** the task key closes when its implementation PR merges, and the workflow allows one PR. So subtask 7 ships as a follow-up task, `game-memory-256`, unless the memory check can be done on a locally built image before this PR opens. Recommended: run it locally with a 256 MB container limit first, and include subtask 7.
+7. Release production with no games in progress. Watch `game` memory on Fly during the first games.
+8. Switch to Free on Fly's Billing page. Doing it earlier would go over $5 and bill the whole month.
+9. Read usage weekly for a month. Over the projection: keep staging stopped.
 
 **Rollback:** redeploy staging's previous two apps from the commit before this one, restoring step 2 and 3 values. Once on Free, a fourth machine isn't allowed, so production memory rolls back by editing `game/fly.toml`, which costs about $1.50 a month.
 

@@ -40,7 +40,7 @@ Uptime checks call staging's `/healthz` every 60 s, so staging would not stay st
 | Staging deleted between releases | Fewest machines | Each merge's staging deploy, E2E and migration rehearsal need it back |
 | Production stops when idle | Cheapest | First player waits; rooms' timers stop. Not acceptable |
 
-**Memory:** a local test used 107 MB of Go memory for 200 six-player games, without tracing or Postgres. 256 MB is accepted once 50 games on staging at 256 MB stay under 180 MB in use.
+**Memory:** a local test used 107 MB of Go memory for 200 six-player games, without tracing or Postgres. 256 MB is accepted once 50 games for 30 minutes, run locally in a 256 MB container with Postgres and tracing on, stay under 180 MB.
 
 **Success Criteria:**
 - The machine list for each app, its size and its stop rule are in `deployment.md`, with the expected monthly cost.

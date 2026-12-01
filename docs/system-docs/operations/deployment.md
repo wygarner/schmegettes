@@ -1,8 +1,8 @@
 # Deployment and Environments
 
-**Source of truth:** `scripts/deploy.mjs` (the only deploy implementation; `mise run deploy -- --help`), `.github/workflows/deploy.yml` (its caller, from `deploy-staging.yml` and `deploy-prod.yml`), `api/fly.toml`, `game/fly.toml`, `web/scripts/vercel-deploy.mjs`
+**Source of truth:** `scripts/deploy.mjs` (the only deploy implementation; `mise run deploy -- --help`), `.github/workflows/deploy.yml` (its caller, from `deploy-staging.yml` and `deploy-prod.yml`), `api/fly.toml` and `game/fly.toml` (production), `staging/fly.toml` (staging), `scripts/staging.mjs`, `web/scripts/vercel-deploy.mjs`
 
-Hosting was decided on 2026-11-10: **Fly.io** for `api` and `game`, **Vercel** for `web`, **Supabase** for the database. A push to `develop` deploys staging (`deploy-staging.yml`; skipped when the push changes only `docs/`, `tasks/`, `releases/` or `.md` files, so staging can trail `develop` by docs commits) and a push to `production` deploys production (`deploy-prod.yml`). Both run `deploy.yml`, which calls the shared deploy command (`scripts/deploy.mjs`); an operator runs the same command when Actions is unavailable ([Deploying without Actions](#deploying-without-actions)). Players use **`https://schmegettes.app`** (production) and **`https://staging.schmegettes.app`** (staging); see [Domains](#domains). The api and game keep their `fly.dev` hostnames (`schmegettes-{api,game}-{staging,prod}.fly.dev`). Every URL comes from configuration, so changing a domain changes configuration only.
+Hosting was decided on 2026-11-10: **Fly.io** for `api` and `game`, **Vercel** for `web`, **Supabase** for the database. A push to `develop` deploys staging (`deploy-staging.yml`; skipped when the push changes only `docs/`, `tasks/`, `releases/` or `.md` files, so staging can trail `develop` by docs commits) and a push to `production` deploys production (`deploy-prod.yml`). Both run `deploy.yml`, which calls the shared deploy command (`scripts/deploy.mjs`); an operator runs the same command when Actions is unavailable ([Deploying without Actions](#deploying-without-actions)). Players use **`https://schmegettes.app`** (production) and **`https://staging.schmegettes.app`** (staging); see [Domains](#domains). The api and game keep their `fly.dev` hostnames: production `schmegettes-{api,game}-prod.fly.dev`; staging `schmegettes-api-staging.fly.dev` for both, with game on port 8443. Every URL comes from configuration, so changing a domain changes configuration only.
 
 ## Environments
 
@@ -19,8 +19,8 @@ Staging and production are separate projects with every provider: two Supabase p
 | Component | Requirement | Host | Deploy mode |
 |---|---|---|---|
 | web | Static/edge host, SPA fallback to `index.html`, CSP + HSTS headers, serves `/version.json` | Vercel (`schmegettes-web-staging`, `schmegettes-web-prod`) | The deploy command builds the bundle; `web/scripts/vercel-deploy.mjs` uploads it with a `vercel.json` (headers, fallback) through Vercel's REST API and waits for the production deployment. No Vercel CLI: the job holding the token runs no npm packages. The projects' Git integration is off. The largest files are the narrator's `piper_phonemize.data` (about 17 MB) and `ort-wasm-simd-threaded.wasm` (about 14 MB), hashed and cached as immutable; keep every file under 25 MB |
-| api | Runs a build of an exact commit; pre-release step not needed (migrations run in CI); health check on `/healthz`; horizontal scaling | Fly.io (`schmegettes-api-staging`, `schmegettes-api-prod`) | `flyctl deploy` from the deploy command, image built on Fly's remote builder and labelled with the commit; rolling, waits for `/healthz` |
-| game | Long-lived WebSockets (no request timeout under 1 h), graceful SIGTERM with ≥20 s drain, sticky sessions not required. **One instance** until room ownership exists | Fly.io (`schmegettes-game-staging`, `schmegettes-game-prod`) | `flyctl deploy --ha=false` from the deploy command; one machine, replaced in place, waits for `/healthz`; `kill_timeout` 30 s |
+| api | Runs a build of an exact commit; pre-release step not needed (migrations run in CI); health check on `/healthz`; horizontal scaling | Fly.io (`schmegettes-api-prod`; staging: [one machine](#staging-runs-on-one-machine)) | `flyctl deploy --ha=false` from the deploy command, image built on Fly's remote builder and labelled with the commit; rolling, waits for `/healthz` |
+| game | Long-lived WebSockets (no request timeout under 1 h), graceful SIGTERM with ≥20 s drain, sticky sessions not required. **One instance** until room ownership exists | Fly.io (`schmegettes-game-prod`; staging: [one machine](#staging-runs-on-one-machine)) | `flyctl deploy --ha=false` from the deploy command; one machine, replaced in place, waits for `/healthz`; `kill_timeout` 30 s |
 | worker | Same commit as the others, separate process, no inbound traffic | None yet: the worker is only the `import-clues` command, run by `load-clues.yml`. **Not yet implemented:** a long-running worker process | — |
 | Database | Supabase (managed, backups, point-in-time restore, TLS); pooler connection for services | Supabase | The deploy command runs `supabase db push` before any service deploys |
 | Redis | Managed, private network or TLS + auth | None yet: no service uses Redis | — |
@@ -32,13 +32,42 @@ Each environment is built from its own branch's commit, so staging and productio
 
 Rooms live in one `game` process until room ownership in Redis exists ([realtime-game-server.md](../architecture/realtime-game-server.md)). So `game` runs on exactly one Fly machine: `--ha=false` on deploy, `auto_stop_machines = "off"`, and never `fly scale count` above 1. A rolling deploy of one machine replaces it in place, so two instances never split rooms. Never switch it to bluegreen or canary. A deploy costs players a reconnect; the game resumes from Postgres.
 
+### Staging runs on one machine
+
+Fly's free allowance is $5 of usage a month and three machines, so Schmegettes runs three: production's two and one for staging. Staging's app is `schmegettes-api-staging`. Its image (`staging/Dockerfile`) holds the same `api` and `game` programs production runs, and a launcher (`golib/cmd/staging`) that starts both. If either exits, the launcher stops the other and exits 1, and Fly restarts the machine. There is no other staging Fly app to deploy.
+
+| | Address | Inside |
+|---|---|---|
+| api | `https://schmegettes-api-staging.fly.dev` | 3001 |
+| game | `wss://schmegettes-api-staging.fly.dev:8443` | 3002 |
+
+**It stops when idle, and no request starts it** (`auto_stop_machines = "stop"`, `auto_start_machines = false`): scanners and open tabs would use up the allowance. While it's stopped, the staging site says it can't reach the server. These start it:
+
+- a deploy (the deploy command starts it after deploying and again before verifying)
+- `e2e.yml`, in a job of its own
+- `mise run staging:start`, with `FLY_APP_API` and `FLY_API_TOKEN_API` for staging in the shell. `mise run staging:stop` stops it at once.
+
+Never give it a second machine: game rooms would split. The deploy and `staging:start` refuse if there are two.
+
+### Cost
+
+Free tiers only (decided 2026-12-01). List prices on 2026-12-01, 30 days, `iad`:
+
+| Machine | Size | A month |
+|---|---|---|
+| `schmegettes-api-prod` | shared-cpu-1x, 256 MB, always on | $2.19 |
+| `schmegettes-game-prod` | shared-cpu-1x, 256 MB, always on | $2.19 |
+| `schmegettes-api-staging` | shared-cpu-1x, 256 MB, on when used | about $0.003 an hour |
+
+Production is $4.38, which leaves about $0.62 for staging hours (about 200) and data. `game` at 256 MB: 50 games of 6 phones and a TV for 30 minutes peaked at 58 MB in a local 256 MB container, with tracing on and a local Postgres (2026-12-01, GH-393); Fly's network and CPU weren't part of it. Passing $5 moves the organization to Pay As You Go and bills the whole month, so check usage on Fly's Billing page weekly and keep staging stopped when it's close.
+
 ## The deploy contract
 
 Every deploy, staging and production, automatic or by hand, runs `scripts/deploy.mjs`, which in order:
 
 1. **Checks before changing anything.** The checkout is clean; staging deploys a commit on `origin/develop`, production only the current `origin/production` tip (the release merge commit); every setting and tool the scope needs is present. A failed check changes nothing. Each build gets the commit as `GIT_SHA`, the Fly image label, and `APP_ENV`.
 2. **Runs migrations before new code takes traffic,** against that environment's database as the owner role. A failed migration stops the deploy before any service. On staging this is the rehearsal for the next release.
-3. **Deploys api, game, then web,** each health-checked by its platform (`/healthz` on Fly) before traffic shifts.
+3. **Deploys api, game, then web** (staging: api and game in one step, `services`), each health-checked by its platform (`/healthz` on Fly) before traffic shifts.
 4. **Verifies the deployed commit.** It reads each component's `/version` (web: `/version.json`) from `API_VERSION_URL`, `GAME_VERSION_URL` and `WEB_VERSION_URL` for up to 15 minutes and fails unless every one reports the commit. Without it, a skipped platform deploy looks like a release.
 5. **Adds telemetry when configured** ([observability.md](./observability.md)), each step skipped, and said so, when its values are unset. Before deploying api and game, it stages `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` on each Fly app (`flyctl secrets import --stage`, values on stdin), so the deploy applies them. The web build gets `VITE_FARO_URL`, whose origin goes into the CSP. After the run, on success or failure, it writes a Grafana annotation tagged `deploy`, the environment and the scope (plus `failed` and the step that failed). A failed annotation is a warning, never a failed deploy.
 6. **Reports partial state honestly.** On any failure it exits nonzero and lists which steps finished, which failed and which never started, plus the rollback reference. It never prints a secret.
@@ -59,7 +88,7 @@ The workflows and the operator run the same command, so this path is the same de
 |---|---|---|
 | `all` | migrations, api, game, web, then verifies all three | A normal deploy |
 | `migrate` | migrations only | Applying a schema change before a component-only deploy |
-| `api`, `game`, `web` | that component, then verifies it | Recovering one component. Never runs migrations; the output says the other components may run other commits |
+| `api`, `game`, `web` | that component, then verifies it. On staging `api` and `game` each deploy and verify both | Recovering one component. Never runs migrations; the output says the other components may run other commits |
 
 5. If it fails, it says what deployed. Fix the cause and run it again, or roll back ([release-strategy.md](./release-strategy.md#rollback)). `mise run deploy -- verify staging all --sha <commit>` checks any time which commit each component runs, without changing anything.
 
@@ -70,7 +99,7 @@ A production deploy by hand doesn't replace the release steps: health confirmati
 Once per environment (staging, then production), by Wyatt Garner. Deploys fail until every step is done, and the failing job names what is missing.
 
 1. **Supabase:** create the project (`schmegettes-staging` / `schmegettes-prod`) in us-east-1, next to Fly's `iad` region set in both `fly.toml` files. Apply the [Supabase Auth settings](#supabase-auth-settings), and turn on asymmetric JWT signing keys (services verify tokens against the JWKS).
-2. **Fly.io:** create the two apps (`schmegettes-{api,game}-{staging,prod}`) and a deploy token per app: `fly tokens create deploy -a {app}`.
+2. **Fly.io:** create the apps (production `schmegettes-{api,game}-prod`; staging `schmegettes-api-staging` only) and a deploy token per app: `fly tokens create deploy -a {app}`.
 3. **Vercel:** create the project (`schmegettes-web-staging` / `schmegettes-web-prod`) and disconnect its Git integration, so CI is its only deployer. On the staging project, turn off Deployment Protection for production deployments if testers have no Vercel login. Add the environment's domain and its redirects ([Domains](#domains)).
 4. **GitHub and the operator copy:** in the Environment (`staging` / `production`), add the secrets and variables listed in [configuration-and-secrets.md](../security/configuration-and-secrets.md#2-ci-and-operator-secrets), and keep the same values in the password manager for [deploying without Actions](#deploying-without-actions).
 5. **First deploy:** run the deploy workflow from the Actions tab (Deploy Staging on `develop`). Migrate creates the `app_service` role; the app deploys fail until step 6.
@@ -89,7 +118,7 @@ alter role app_service with login password '<generated, stored only in the secre
 
 Services connect through the Supabase pooler (transaction mode, port 6543) as `app_service`. Append `?default_query_exec_mode=simple_protocol` to that `DATABASE_URL`: pgx caches prepared statements by default, and the transaction pooler can't serve them. Only `deploy-prod.yml` and `load-clues.yml` hold an owner credential (`*_OWNER_URL`).
 
-If a service can't log in, its log shows `password authentication failed for user "app_service"` (SQLSTATE 28P01) on every boot, the process exits, and after 10 restarts Fly leaves the machine **stopped**: `/healthz` times out and the deploy's "Verify deployed commit" step fails after 15 minutes. A running machine keeps its pooled connections, so a password change can go unnoticed until the next deploy restarts it. Fix: set the password again and `fly secrets set DATABASE_URL=…` on that environment's api and game apps ([rotation](../security/configuration-and-secrets.md#3-owners-and-rotation)).
+If a service can't log in, its log shows `password authentication failed for user "app_service"` (SQLSTATE 28P01) on every boot, the process exits, and after 10 restarts Fly leaves the machine **stopped**: `/healthz` times out and the deploy's "Verify deployed commit" step fails after 15 minutes. A running machine keeps its pooled connections, so a password change can go unnoticed until the next deploy restarts it. Fix: set the password again and `fly secrets set DATABASE_URL=…` on that environment's Fly apps ([rotation](../security/configuration-and-secrets.md#3-owners-and-rotation)).
 
 Staging was down this way from 2026-11-19 03:54 UTC (the first deploy after the password stopped matching) until about 00:25 UTC on 2026-11-20, when `DATABASE_URL` was reset on both staging apps. What changed the password was not determined. Production was not affected.
 

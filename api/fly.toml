@@ -1,5 +1,5 @@
-# api on Fly.io. One file for staging and production: .github/workflows/deploy.yml passes
-# --app (schmegettes-api-staging / schmegettes-api-prod) and --env APP_ENV=... Secrets
+# api on Fly.io, production only (staging runs api and game together: staging/fly.toml).
+# scripts/deploy.mjs passes --app (schmegettes-api-prod) and --env APP_ENV=production. Secrets
 # (DATABASE_URL, SUPABASE_URL, SUPABASE_JWKS_URL, ALLOWED_ORIGINS, GAME_SOCKET_BASE_URL,
 # STATUS_PAGE_API_TOKEN, STATUS_PAGE_ID) are set
 # by hand with `fly secrets set`. See docs/system-docs/operations/deployment.md.

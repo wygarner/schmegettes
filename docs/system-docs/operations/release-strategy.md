@@ -62,8 +62,8 @@ Each deploy labels its Fly images with the commit, and Vercel keeps every deploy
 | Component | Staging | Production |
 |---|---|---|
 | web | Vercel dashboard → `schmegettes-web-staging` → Deployments → the last good production deployment → **Instant Rollback** | Same, on `schmegettes-web-prod` |
-| api | `mise exec -- flyctl releases -a schmegettes-api-staging --image` to find the last good image, then `mise exec -- flyctl deploy . -c api/fly.toml -a schmegettes-api-staging --image registry.fly.io/schmegettes-api-staging:{commit}` | The same with `schmegettes-api-prod` |
-| game | `mise exec -- flyctl releases -a schmegettes-game-staging --image`, then `mise exec -- flyctl deploy . -c game/fly.toml -a schmegettes-game-staging --ha=false --image registry.fly.io/schmegettes-game-staging:{commit}` | The same with `schmegettes-game-prod` (keep `--ha=false`) |
+| api | `mise exec -- flyctl releases -a schmegettes-api-staging --image` to find the last good image, then `mise exec -- flyctl deploy . -c staging/fly.toml -a schmegettes-api-staging --ha=false --image registry.fly.io/schmegettes-api-staging:{commit}`. This rolls back api and game together, and only to a commit that has `staging/`: older images hold the api alone | The same with `-c api/fly.toml` and `schmegettes-api-prod` |
+| game | With api, above | The same with `-c game/fly.toml` and `schmegettes-game-prod` (keep `--ha=false`) |
 | worker | None: no worker process is deployed | None |
 
 **Then verify** that the component runs the restored commit, without changing anything (set that environment's version URL first): `mise run deploy -- verify production api --sha {commit}` (or `web`, `game`; `all` to see the whole environment).

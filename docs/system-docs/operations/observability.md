@@ -34,7 +34,7 @@ Every deployment, including a fork, uses its own dedicated Grafana Cloud stack (
 | `TF_STATE_REGION` | variable | Environment `grafana` | The Supabase project's region, e.g. `us-east-1` |
 | `TF_STATE_ACCESS_KEY_ID`, `TF_STATE_SECRET_ACCESS_KEY` | secrets | Environment `grafana` | The S3 access key pair |
 | `ALERT_EMAIL` | secret | Environment `grafana` | Where alerts go. Never committed |
-| `HEALTH_TARGETS` | variable | Environment `grafana` | JSON: `{"production": {"api": "https://…/healthz", "game": "https://…/healthz", "web": "https://…/"}, "staging": {…}}` |
+| `HEALTH_TARGETS` | variable | Environment `grafana` | JSON: `{"production": {"api": "https://…/healthz", "game": "https://…/healthz", "web": "https://…/"}}`. Production only: staging stops when idle, and an environment left out gets no uptime checks and no uptime rule |
 
 7. **Apply.** Run the **Grafana apply** workflow on `develop` (or merge any change under `ops/grafana/`). Then deploy each environment, which stages the OTLP secrets on the Fly apps and builds the web app with Faro.
 8. **Check.** Fire the test alert for each environment (section 6) and record the date.
@@ -52,7 +52,7 @@ Every signal carries the resource attributes `service.name` (`api`, `game`, `sch
 | game | Metrics | Below |
 | web | Faro | Errors, `console.warn`/`console.error`, Web Vitals and an anonymous session id. Custom events below. No session replay, no fetch tracing, no user |
 | deploys | Annotations | Tags `deploy`, the environment and the scope (plus `failed` and `failed:<step>` on a failed deploy); text: short SHA and commit subject |
-| Synthetic Monitoring | Uptime | `probe_success` per check: each environment's api and game `/healthz` and the web home page, every 60 s from two probes. Jobs are `schmegettes-<env>-<component>` |
+| Synthetic Monitoring | Uptime | `probe_success` per check: production's api and game `/healthz` and the web home page, every 60 s from two probes. Jobs are `schmegettes-<env>-<component>` |
 
 **Worker.** No worker process is deployed: the worker runs only as GitHub Actions jobs (Load Clues, Rate Clues), whose logs GitHub keeps. It exports no telemetry. When a worker is deployed, it gets the same OTLP setup.
 
@@ -83,7 +83,7 @@ No metric attribute carries a user id or room code.
 
 - **Room crash.** A panic in a room's loop is recovered: the room logs `ERROR` "room crashed" (`room_id`, `game_id`, `phase`, `stack`; never message payloads), closes its sockets with code 1011, and the hub forgets it. Other rooms keep running. The game isn't ended: a reconnecting client starts a fresh room that reloads the game from the database, and if nobody comes back the host-absence rule ends it as usual.
 - **Stuck phase.** Every 10 s each room checks whether the phase's deadline passed more than 30 s ago (while not paused). If so it logs `ERROR` "phase stuck" (`room_id`, `game_id`, `phase`, `overdue_ms`), once per phase entry.
-- **Forced panic (staging only).** To check the alert path end to end, set the Fly secret `TEST_PANIC_ROOMS` on the staging game app to a comma-separated list of room IDs. Any `select_clue` in a listed room panics. It is ignored unless `APP_ENV` is `staging`. Unset it afterwards: `fly secrets unset TEST_PANIC_ROOMS -a <staging game app>`.
+- **Forced panic (staging only).** To check the alert path end to end, set the Fly secret `TEST_PANIC_ROOMS` on the staging app to a comma-separated list of room IDs. Any `select_clue` in a listed room panics. It is ignored unless `APP_ENV` is `staging`. Unset it afterwards: `fly secrets unset TEST_PANIC_ROOMS -a <staging app>`.
 
 ## 3. Config as code
 
@@ -100,7 +100,7 @@ One rule group per environment (`schmegettes-staging`, `schmegettes-production`)
 
 | Rule | Fires when | Threshold (set) |
 |---|---|---|
-| Uptime check failing | A check fails from every probe for 2 minutes (or reports nothing) | — |
+| Uptime check failing | A check fails from every probe for 2 minutes (or reports nothing). Only environments in `HEALTH_TARGETS` | — |
 | Server errors | 5xx responses plus `ERROR` log lines from api and game in 10 minutes exceed `server_error_threshold` | 5 (2026-11-25, starting value) |
 | Live game broken | Any room crash or stuck phase in 5 minutes | > 0 |
 | Client errors | Faro exceptions in 15 minutes exceed `client_error_threshold` | 20 (2026-11-25, starting value) |

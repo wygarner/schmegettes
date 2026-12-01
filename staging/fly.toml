@@ -1,0 +1,67 @@
+# Staging on Fly.io: api and game on one machine, so Schmegettes fits Fly's free allowance (three
+# machines, $5 of usage). Production uses api/fly.toml and game/fly.toml. scripts/deploy.mjs passes
+# --app (the api app's name, schmegettes-api-staging) and --env APP_ENV=staging. Secrets are set by
+# hand with `fly secrets set`. See docs/system-docs/operations/deployment.md.
+#
+# Exactly one machine: rooms run on a single game instance (game/fly.toml explains why). Never use
+# bluegreen or canary here.
+#
+# It stops when idle and no request starts it: scanners and open tabs would use up the allowance.
+# A deploy, an E2E run or `mise run staging:start` starts it.
+primary_region = "iad"
+kill_signal = "SIGTERM"
+# The launcher gives both programs 25 s.
+kill_timeout = "30s"
+
+[env]
+  LOG_LEVEL = "info"
+
+[deploy]
+  strategy = "rolling"
+
+# api: https://{app}.fly.dev
+[[services]]
+  internal_port = 3001
+  protocol = "tcp"
+  auto_stop_machines = "stop"
+  auto_start_machines = false
+  min_machines_running = 0
+
+  [[services.ports]]
+    port = 80
+    handlers = ["http"]
+    force_https = true
+
+  [[services.ports]]
+    port = 443
+    handlers = ["tls", "http"]
+
+  [[services.http_checks]]
+    grace_period = "10s"
+    interval = "15s"
+    timeout = "5s"
+    method = "GET"
+    path = "/healthz"
+
+# game: wss://{app}.fly.dev:8443
+[[services]]
+  internal_port = 3002
+  protocol = "tcp"
+  auto_stop_machines = "stop"
+  auto_start_machines = false
+  min_machines_running = 0
+
+  [[services.ports]]
+    port = 8443
+    handlers = ["tls", "http"]
+
+  [[services.http_checks]]
+    grace_period = "10s"
+    interval = "15s"
+    timeout = "5s"
+    method = "GET"
+    path = "/healthz"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

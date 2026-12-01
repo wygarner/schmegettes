@@ -148,14 +148,16 @@ func TestMe(t *testing.T) {
 }
 
 func TestMeAdmin(t *testing.T) {
-	rec := call(t, &fakeStore{profile: Profile{DisplayName: "W", IsAdmin: true}}, false, "GET", "/v1/me", "")
-	if rec.Code != 200 || !has(rec, `"isAdmin":true`) {
-		t.Errorf("admin: %d %s", rec.Code, rec.Body)
+	for _, level := range []string{"app", "full", "grantor"} {
+		rec := call(t, &fakeStore{profile: Profile{DisplayName: "W", AdminLevel: level}}, false, "GET", "/v1/me", "")
+		if rec.Code != 200 || !has(rec, `"isAdmin":true`) || !has(rec, `"adminLevel":"`+level+`"`) {
+			t.Errorf("%s: %d %s", level, rec.Code, rec.Body)
+		}
 	}
 	for _, anonymous := range []bool{false, true} {
-		rec = call(t, &fakeStore{profile: Profile{DisplayName: "W"}}, anonymous, "GET", "/v1/me", "")
-		if rec.Code != 200 || has(rec, `isAdmin`) {
-			t.Errorf("non-admin (anonymous %v) must not get the key: %d %s", anonymous, rec.Code, rec.Body)
+		rec := call(t, &fakeStore{profile: Profile{DisplayName: "W"}}, anonymous, "GET", "/v1/me", "")
+		if rec.Code != 200 || has(rec, `isAdmin`) || has(rec, `adminLevel`) {
+			t.Errorf("non-admin (anonymous %v) must not get the keys: %d %s", anonymous, rec.Code, rec.Body)
 		}
 	}
 }

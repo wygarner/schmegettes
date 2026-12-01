@@ -49,6 +49,8 @@ type limits struct {
 	hostCode    *ratelimit.Limiter // host codes
 	account     *ratelimit.Limiter // merge tickets, merging, deleting an account
 	admin       *ratelimit.Limiter // concealed admin api, including unauthenticated attempts
+	adminLookup *ratelimit.Limiter // looking up an account's email
+	appAdmins   *ratelimit.Limiter // listing, adding, and removing app admins
 }
 
 func newLimits() limits {
@@ -60,6 +62,8 @@ func newLimits() limits {
 		hostCode:    ratelimit.New("host-code", 5, 5),
 		account:     ratelimit.New("account", 10, 3),
 		admin:       ratelimit.New("admin", 5, 5),
+		adminLookup: ratelimit.New("admin-lookup", 5, 5),
+		appAdmins:   ratelimit.New("app-admins", 20, 10),
 	}
 }
 
@@ -84,12 +88,16 @@ var groupPatterns = func() *http.ServeMux {
 }()
 
 // routeGroup names the limiter group for a request: "" for /healthz and /version, "admin" for
-// the admin api (limited during authentication), a stricter group from routeGroups, or
-// read/write by method. Unknown paths are limited too.
+// the admin api or one of its groups (limited during authentication), a stricter group from
+// routeGroups, or read/write by method. Unknown paths are limited too.
 func routeGroup(r *http.Request) string {
 	switch {
 	case r.URL.Path == "/healthz" || r.URL.Path == "/version":
 		return ""
+	case r.URL.Path == "/v1/admin/app-admins/lookup":
+		return "admin-lookup"
+	case r.URL.Path == "/v1/admin/app-admins" || strings.HasPrefix(r.URL.Path, "/v1/admin/app-admins/"):
+		return "app-admins"
 	case strings.HasPrefix(r.URL.Path, "/v1/admin/"):
 		return "admin"
 	}
@@ -107,6 +115,20 @@ func (l limits) group(name string) *ratelimit.Limiter {
 		"read": l.read, "write": l.write, "room-options": l.roomOptions,
 		"join": l.join, "host-code": l.hostCode, "account": l.account,
 	}[name]
+}
+
+// allowAdmin limits the admin api during authentication, before the caller is known to be an
+// admin. Missing and bad tokens share the admin group's one bucket on every admin path.
+func (l limits) allowAdmin(w http.ResponseWriter, r *http.Request, key string) bool {
+	if key != "unauthenticated" {
+		switch routeGroup(r) {
+		case "admin-lookup":
+			return l.adminLookup.AllowKey(w, r, key)
+		case "app-admins":
+			return l.appAdmins.AllowKey(w, r, key)
+		}
+	}
+	return l.admin.AllowKey(w, r, key)
 }
 
 // limit applies each route's group after authentication, keyed by the caller's user id.
@@ -172,6 +194,18 @@ func (rt routes) GetV1AdminHostCode(w http.ResponseWriter, r *http.Request) {
 }
 func (rt routes) PostV1AdminHostCodeRotate(w http.ResponseWriter, r *http.Request) {
 	rt.admin.Rotate(w, r)
+}
+func (rt routes) GetV1AdminAppAdmins(w http.ResponseWriter, r *http.Request) {
+	rt.admin.AppAdmins(w, r)
+}
+func (rt routes) PostV1AdminAppAdmins(w http.ResponseWriter, r *http.Request) {
+	rt.admin.GrantAppAdmin(w, r)
+}
+func (rt routes) PostV1AdminAppAdminsLookup(w http.ResponseWriter, r *http.Request) {
+	rt.admin.LookupAccount(w, r)
+}
+func (rt routes) DeleteV1AdminAppAdminsUserId(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	rt.admin.RevokeAppAdmin(w, r, id)
 }
 func (rt routes) GetV1AdminCleanupRuns(w http.ResponseWriter, r *http.Request) {
 	rt.admin.CleanupRuns(w, r)
@@ -244,7 +278,7 @@ func handler(rt routes, verifier server.Verifier, origins []string) http.Handler
 		},
 	})
 	return otelhttp.NewHandler(
-		server.Log(server.CORS(origins)(server.AuthenticateWithAdminLimit(verifier, rt.limits.admin.AllowKey)(rt.limits.limit(server.Route(h))))),
+		server.Log(server.CORS(origins)(server.AuthenticateWithAdminLimit(verifier, rt.limits.allowAdmin)(rt.limits.limit(server.Route(h))))),
 		"api",
 	)
 }

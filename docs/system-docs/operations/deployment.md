@@ -168,6 +168,8 @@ Once per environment, before the release that brings the Admin page:
 3. Add `http://localhost:5174` to the api app's `ALLOWED_ORIGINS` (`fly secrets set ALLOWED_ORIGINS=… -a schmegettes-api-{staging,prod}`).
 4. Fill in that environment's public values in `devtools/.env.local`, sign in on the Admin page, and check it shows a code.
 
+To let an admin give other people the app's Admin screen, mark them a grantor ([operator-scripts.md](./operator-scripts.md#grantors-and-app-admins)).
+
 The web host also sends `X-Robots-Tag: noindex, nofollow` on every response (`web/scripts/vercel-deploy.mjs`); the pages carry the meta tag too, and `robots.txt` disallows everything.
 
 ## Environment variables

@@ -64,6 +64,12 @@ type Store interface {
 	CleanupRuns(context.Context, auth.Claims) ([]CleanupRun, error)
 	MarkQA(context.Context, auth.Claims, []QAAccount) error
 	CleanupQA(context.Context, auth.Claims, int, bool) ([]QACleanupItem, error)
+	AppAdmins(context.Context, auth.Claims) ([]AppAdmin, error)
+	LookupAccount(ctx context.Context, claims auth.Claims, email string) (Candidate, error)
+	// GrantAppAdmin reports whether the account was added now (false: it already was one).
+	GrantAppAdmin(ctx context.Context, claims auth.Claims, userID, email string) (admin AppAdmin, added bool, err error)
+	// RevokeAppAdmin reports whether someone was removed.
+	RevokeAppAdmin(ctx context.Context, claims auth.Claims, userID string) (bool, error)
 }
 
 type PGStore struct{ DB *db.DB }

@@ -23,6 +23,30 @@ The `env` label is in every alert email's subject (`env=production` or `env=stag
 4. **The last deploy annotation** on the dashboard. If the problem started at a deploy, roll back (below) before debugging.
 5. **Supabase status** (status.supabase.com) and the project's dashboard for that environment: database health, connection count, Auth errors.
 
+## An app admin nobody recognizes
+
+An "App admin added" alert you weren't expecting means a grantor's account or phone may be in someone else's hands. A grantor is also a full admin, who can see hosts' emails, post notices and open a player's data, so unmarking them isn't enough. In that environment's SQL editor:
+
+1. Find the grants. `actor` is the grantor, `subject_id` the account they added:
+   ```sql
+   select at, actor, subject_id from private.audit_log where action = 'app_admin_added' order by at desc limit 20;
+   ```
+2. Take the grantor off the admin list. This stops every admin request at once, even with a token they already hold:
+   ```sql
+   delete from private.admins where user_id = '<actor>';
+   ```
+3. Reset their password ([operator-scripts.md](./operator-scripts.md#resetting-a-password)), then sign out every device, in that order. Deleting the sessions also ends their refresh tokens; an access token already issued still works as an ordinary player for up to an hour:
+   ```sql
+   delete from auth.sessions where user_id = '<actor>';
+   ```
+4. Remove the app admins they added:
+   ```sql
+   delete from private.app_admins where granted_by = '<actor>';
+   ```
+5. As another full admin, **Rotate now**, and on the devtools Admin page remove any host you don't recognize. If there is no other full admin, sign up a new account and add it first ([deployment.md](./deployment.md#host-access-after-a-release)).
+6. See what else the account did: `select * from private.audit_log where actor = '<actor>' order by at desc;`. Look for staff access, notices, removed hosts and deleted accounts.
+7. Put the person back on the admin list, and mark them a grantor again, only once they control the account.
+
 ## Rolling back
 
 [release-strategy.md, "Rollback"](./release-strategy.md#rollback). A code rollback doesn't undo migrations, which are additive.

@@ -1,6 +1,6 @@
 # Data Retention
 
-**Source of truth:** `supabase/migrations/20261121160042_guest_cleanup.sql`, `supabase/migrations/20261110180920_accounts.sql`, `supabase/migrations/20261121143107_audit_and_staff_access.sql`, `supabase/migrations/20261122173952_service_notices.sql`, `web/src/lib/supabase.ts`, `web/src/lib/piper/voices.ts`
+**Source of truth:** `supabase/migrations/20261121160042_guest_cleanup.sql`, `supabase/migrations/20261110180920_accounts.sql`, `supabase/migrations/20261121143107_audit_and_staff_access.sql`, `supabase/migrations/20261122173952_service_notices.sql`, `supabase/migrations/20261130220000_app_admins.sql`, `web/src/lib/supabase.ts`, `web/src/lib/piper/voices.ts`
 
 What Schmegettes keeps about players, where, for how long, and what deletes it. The product rules are in [accounts](../../product-docs/features/accounts/feature-brief.md#what-we-keep-and-for-how-long) and [game history](../../product-docs/features/game-history/feature-brief.md#accounts-and-deletion); the tables and foreign keys in [data-and-isolation.md](../architecture/data-and-isolation.md).
 
@@ -20,6 +20,7 @@ What Schmegettes keeps about players, where, for how long, and what deletes it. 
 | Wagers | `public.wagers` | Permanently, with their game | — | Kept, like answers |
 | Seen clues | `public.seen_clues` | With the user | Cascade | Deleted |
 | Host access | `public.hosts` | With the user, or until the admin removes it | Cascade; `private.admin_remove_host` | Deleted |
+| App admins | `private.app_admins` (who, added by whom, when) | With the user, or until a grantor removes them | Cascade; `private.admin_revoke_app_admin` | Deleted; app admins the account added stay, with no grantor |
 | Merge tickets | `private.merge_tickets` | 24 hours, or until used | Spent by `merge_guest`; cascade | Deleted |
 | Audit log | `private.audit_log` | Permanently (append-only) | — | Kept: rows hold the user ID as actor or subject, never an email |
 | Staff-access grants | `private.staff_grants` | Permanently (reason, admin, subject, times) | — | Kept |

@@ -1,6 +1,6 @@
 # Security Model
 
-**Source of truth:** `golib/auth/`, `golib/db/`, `api/internal/server/`, `api/cmd/api/routes.go`, `api/internal/staffaccess/`, `game/internal/socket/`, `supabase/migrations/`, `supabase/config.toml`, `.claude/settings.json`, `.github/workflows/`
+**Source of truth:** `golib/auth/`, `golib/db/`, `api/internal/server/`, `api/cmd/api/routes.go`, `api/internal/admin/`, `api/internal/staffaccess/`, `game/internal/socket/`, `supabase/migrations/`, `supabase/config.toml`, `.claude/settings.json`, `.github/workflows/`
 
 Who can reach each part of Schmegettes, how each part checks its caller, what each role may do, and the gaps still open. Secrets and their rotation are in [configuration-and-secrets.md](./configuration-and-secrets.md).
 
@@ -33,7 +33,9 @@ Who can reach each part of Schmegettes, how each part checks its caller, what ea
 |---|---|---|
 | Anonymous player | Play and join by code. History is kept while the session lasts | Supabase Auth issues a JWT; services treat it as any other user |
 | Host | A player (guest or account) who entered the current host code: also create rooms, Start, Rematch | `public.hosts`, checked in `create_room()` and `start_game()` (and before a Rematch). Removing the row removes access |
-| Admin | An account (never a guest) listed in `private.admins`, set by the owner in SQL: reads the host code, rotates it, lists and removes hosts, edits host notes, reads the audit log, deletes an account on request, and takes time-limited staff access to one player, room, or game (section 4). Sees hosts' account emails | `private.require_admin()` in every admin function, checked on each call; the api's `/v1/admin/*` routes answer a missing page to everyone else, rate-limited. Used from devtools on the admin's own computer (CORS allows `http://localhost:5174`), and, for the host code and Rotate now only, from the web app's `/admin`, shown to an account only when `private.caller_is_admin()` says it's on the list. The allowlist is the boundary |
+| Full admin | An account (never a guest) listed in `private.admins`, set by the owner in SQL: reads the host code, rotates it, lists and removes hosts, edits host notes, reads the audit log, deletes an account on request, and takes time-limited staff access to one player, room, or game (section 4). Sees hosts' account emails | `private.require_admin()` in every admin function, checked on each call; the api's `/v1/admin/*` routes answer a missing page to everyone else, rate-limited. Used from devtools on the admin's own computer (CORS allows `http://localhost:5174`), and, for the host code and Rotate now only, from the web app's `/admin`, shown to an account only when `private.caller_admin_level()` says it's an admin. The allowlist is the boundary |
+| Grantor | A full admin the owner marked in SQL (`private.admins.can_grant`): also looks up an account by exact email, and lists, adds and removes app admins, in the web app's `/admin/people`. Can't make full admins or grantors. Sees app admins' emails | `private.require_grantor()` in those four functions. Emails are unconfirmed, so the app shows the account's name and creation date first, and the grant goes to the account that was shown. Each grant alerts the owner |
+| App admin | An account in `private.app_admins`, added by a grantor: reads and rotates the host code in the app, so it can hand out hosting. Nothing else | `private.require_host_code_admin()` in the two host-code functions; every other admin function refuses it (`supabase/tests/app_admins.test.sql` fails for one that isn't classified) |
 | Signed-in player | Same as anonymous, plus history, seen clues, and host access on every device they sign in on. Signs in with email and password | Supabase Auth issues the JWT (`is_anonymous: false`); account-only actions are refused for guests by `private.*` functions, which check both the token and `auth.users.is_anonymous` |
 
 Supabase Auth's Email provider is off and anonymous sign-ups are limited per IP: nobody signs in with email, and Schmegettes sends no email ([private access](../../product-docs/features/private-access/feature-brief.md)).
@@ -68,17 +70,19 @@ Every `api` route has a per-user limit (`api/cmd/api/routes.go`, `routeGroup`), 
 | `join` | `POST /v1/rooms/join`, `GET /v1/rooms/by-code/{code}`, `POST /v1/games/{gameId}/resume` | 10 / 10 |
 | `host-code` | `POST /v1/host-access/redeem` | 5 / 5 |
 | `account` | `POST /v1/me/merge-tickets`, `POST /v1/me/merge`, `DELETE /v1/me` | 10 / 3 |
-| `admin` | `/v1/admin/*` | 5 / 5 |
+| `admin` | `/v1/admin/*` not listed below, and unauthenticated calls to any of it | 5 / 5 |
+| `admin-lookup` | `POST /v1/admin/app-admins/lookup` | 5 / 5 |
+| `app-admins` | the other `/v1/admin/app-admins*` routes | 20 / 10 |
 
 These are starting numbers, to be revised from a week of production logs (`"rate limited"` lines by `group`). `api/cmd/api/limits_test.go` replays a full game night (a host and six contestants, 60 slider changes in a minute, rejoins, a rematch) and expects no 429. Supabase Auth limits anonymous sign-ups per IP, which bounds how many identities one address can use. The buckets live in each `api` instance; a second instance needs them in Redis.
 
 ### Audit log
 
-`private.audit_log` records host access granted and removed, host code rotations, accounts created, guests merged, password changes (by the player, or by the admin in SQL), account deletions (by the player or the admin), and every staff-access grant, read and revocation, each with the actor, subject, time and request ID. No app role can read, change or delete it; the admin reads it through `GET /v1/admin/audit`. A failed write never blocks the action; it logs `ERROR` "audit write failed", which observability alerts on. Details: [data-and-isolation.md](../architecture/data-and-isolation.md), "Audit log and staff access".
+`private.audit_log` records host access granted and removed, host code rotations, accounts created, guests merged, password changes (by the player, or by the admin in SQL), account deletions (by the player or the admin), app admins added and removed, and every staff-access grant, read and revocation, each with the actor, subject, time and request ID. No app role can read, change or delete it; the admin reads it through `GET /v1/admin/audit`. A failed write never blocks the action; it logs `ERROR` "audit write failed", which observability alerts on. Details: [data-and-isolation.md](../architecture/data-and-isolation.md), "Audit log and staff access".
 
 ### Staff access
 
-Owner-role access is for migrations and the clue import only. To look at a player's, room's or game's data in production, the admin runs `scripts/staff-access.mjs` ([operator-scripts.md](../operations/operator-scripts.md)): it creates a grant with a reason and a duration (default 1 hour, at most 8), then reads through the api, which returns only that subject in a fixed shape (no emails, password hashes or tokens) until the grant expires or is revoked. Each grant logs `WARN` "staff access granted", which alerts the admin, and the grant and every read are audited.
+Owner-role access is for migrations and the clue import only. To look at a player's, room's or game's data in production, the admin runs `scripts/staff-access.mjs` ([operator-scripts.md](../operations/operator-scripts.md)): it creates a grant with a reason and a duration (default 1 hour, at most 8), then reads through the api, which returns only that subject in a fixed shape (no emails, password hashes or tokens) until the grant expires or is revoked. Each grant logs `WARN` "staff access granted" (alerting the admin on it is **not yet implemented**), and the grant and every read are audited.
 
 ## 5. Known gaps
 

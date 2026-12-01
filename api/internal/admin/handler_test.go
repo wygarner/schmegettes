@@ -42,6 +42,8 @@ type fakeStore struct {
 	qaAccounts   []QAAccount
 	cleanupHours int
 	cleanupDry   bool
+	existing     bool // GrantAppAdmin and RevokeAppAdmin change nothing
+	email        string
 }
 
 func (f *fakeStore) CurrentCode(context.Context, auth.Claims) (HostCode, error) { return code, f.err }
@@ -81,6 +83,22 @@ func (f *fakeStore) CleanupQA(_ context.Context, _ auth.Claims, hours int, dryRu
 	}, f.err
 }
 
+func (f *fakeStore) AppAdmins(context.Context, auth.Claims) ([]AppAdmin, error) {
+	return []AppAdmin{appAdmin, {UserID: gst.UserID, Email: "pat@example.com", AddedAt: t0}}, f.err
+}
+func (f *fakeStore) LookupAccount(_ context.Context, _ auth.Claims, email string) (Candidate, error) {
+	f.email = email
+	return Candidate{UserID: host.UserID, Name: &name, Email: mail, CreatedAt: t0}, f.err
+}
+func (f *fakeStore) GrantAppAdmin(_ context.Context, _ auth.Claims, userID, email string) (AppAdmin, bool, error) {
+	f.email = userID + " " + email
+	return appAdmin, !f.existing, f.err
+}
+func (f *fakeStore) RevokeAppAdmin(_ context.Context, _ auth.Claims, userID string) (bool, error) {
+	f.removed = userID
+	return !f.existing, f.err
+}
+
 type allowAdmin struct{}
 
 func (allowAdmin) Verify(string) (auth.Claims, error) {
@@ -107,9 +125,24 @@ func (r routes) DeleteV1AdminHostsUserId(w http.ResponseWriter, req *http.Reques
 	r.Remove(w, req, id)
 }
 
-// call runs a request through the real auth middleware and checks the response against the spec.
-func call(t *testing.T, store *fakeStore, method, path, body string) *httptest.ResponseRecorder {
-	t.Helper()
+func (r routes) GetV1AdminAppAdmins(w http.ResponseWriter, req *http.Request) { r.AppAdmins(w, req) }
+func (r routes) PostV1AdminAppAdmins(w http.ResponseWriter, req *http.Request) {
+	r.GrantAppAdmin(w, req)
+}
+func (r routes) PostV1AdminAppAdminsLookup(w http.ResponseWriter, req *http.Request) {
+	r.LookupAccount(w, req)
+}
+func (r routes) DeleteV1AdminAppAdminsUserId(w http.ResponseWriter, req *http.Request, id openapi_types.UUID) {
+	r.RevokeAppAdmin(w, req, id)
+}
+
+// callUnchecked runs a request through the real auth middleware.
+func callUnchecked(store *fakeStore, method, path, body string) *httptest.ResponseRecorder {
+	rec, _ := send(store, method, path, body)
+	return rec
+}
+
+func send(store *fakeStore, method, path, body string) (*httptest.ResponseRecorder, *http.Request) {
 	mux := http.NewServeMux()
 	app := server.Authenticate(allowAdmin{})(contracts.HandlerWithOptions(routes{Handler: Handler{Store: store}},
 		contracts.StdHTTPServerOptions{BaseRouter: mux, ErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, _ error) {
@@ -120,6 +153,13 @@ func call(t *testing.T, store *fakeStore, method, path, body string) *httptest.R
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
 	app.ServeHTTP(rec, req)
+	return rec, req
+}
+
+// call is send, checking the response against the spec.
+func call(t *testing.T, store *fakeStore, method, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	rec, req := send(store, method, path, body)
 
 	doc, err := openapi3.NewLoader().LoadFromFile("../contracts/openapi30.gen.yaml")
 	if err != nil {

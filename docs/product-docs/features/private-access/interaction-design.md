@@ -7,7 +7,7 @@
 | `/` (Home) | anyone | **Host a game** on a device without host access opens the host-code sheet first. With host access, it goes straight to the name prompt. Code field + **Join** unchanged. |
 | Host-code sheet (over Home) | host device | "Schmegettes is invite-only", code field, **Continue** |
 | `/join/{code}` | phones | Unchanged |
-| `/admin/people` (from `/admin`, grantors only; **not yet implemented**) | grantor | App admins: list, add, remove |
+| `/admin/people` (from `/admin`, grantors only) | grantor | App admins: list, add, remove |
 | `/admin` (from Home's **Admin** row, admins only) | admin | Current host code (hidden until tapped), Copy, Rotate now |
 | devtools → **Admin** (local only, never deployed) | admin | Current host code, rotate now, hosts list |
 
@@ -69,7 +69,7 @@ Unchanged: room code, then name, then the buzzer. No host-code prompt ever appea
 
 Built in `web/src/pages/Admin.tsx`. Rules: [feature brief](./feature-brief.md#admin-screen-in-the-app). A [menu screen](../../architecture/design-system.md#menu-screens), like Account.
 
-**Home**, for an admin only: one more row in the Host a game / My games list, after Stats.
+**Home**, for an admin of any level only: one more row in the Host a game / My games list, after Stats.
 
 ```text
 │ │ ▣ Admin                      › │ │
@@ -118,7 +118,7 @@ Built in `web/src/pages/Admin.tsx`. Rules: [feature brief](./feature-brief.md#ad
 
 ## App admins (`/admin/people`)
 
-**Not yet implemented.** Rules: [feature brief](./feature-brief.md#granting-admin-access-in-the-app). A [menu screen](../../architecture/design-system.md#menu-screens).
+Built in `web/src/pages/AppAdmins.tsx`. Rules: [feature brief](./feature-brief.md#granting-admin-access-in-the-app). A [menu screen](../../architecture/design-system.md#menu-screens).
 
 **On `/admin`:** a grantor sees one more row under **Rotate now**: **App admins** · "Who can see the host code". Other admins don't. The line "Hosts and notes are on the devtools admin page" shows for full admins and grantors, not for app admins.
 
@@ -238,7 +238,7 @@ In devtools (`devtools/src/admin/`), above the design prototypes. Locally the se
 
 | Situation | What happens |
 |---|---|
-| An app admin signs in (**not yet implemented**) | "Can't sign in as an admin here." |
+| An app admin signs in | "Can't sign in as an admin here." |
 | Session expires while the page is open | The next action returns to sign-in, with the environment kept. |
 | Admin removed from the admin list while signed in | The next action shows "Can't sign in as an admin here." |
 | Two admins press **Rotate now** at once | One new code results; both pages show it. |

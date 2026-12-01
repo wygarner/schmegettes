@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import {
   changePassword,
   createAccount,
+  currentAccount,
   deleteAccount,
   looksLikeEmail,
   retryMerge,
@@ -244,4 +245,15 @@ test("the save prompt: shown after a game, Not now hides it for 7 days", () => {
   markGamePlayed();
   expect(shouldShowSavePrompt(now + SAVE_PROMPT_SNOOZE_MS - 1)).toBe(false);
   expect(shouldShowSavePrompt(now + SAVE_PROMPT_SNOOZE_MS + 1)).toBe(true);
+});
+
+test.each(["app", "full", "grantor"] as const)("currentAccount passes the %s admin level on", async (adminLevel) => {
+  anonymous = false;
+  vi.mocked(api.GET).mockResolvedValue(reply(200, { accountName: "Wyatt", isAdmin: true, adminLevel }) as never);
+  expect(await currentAccount()).toMatchObject({ kind: "signed-in", isAdmin: true, adminLevel });
+});
+
+test("currentAccount: no admin level for anyone else", async () => {
+  anonymous = false;
+  expect(await currentAccount()).toMatchObject({ kind: "signed-in", isAdmin: false, adminLevel: undefined });
 });

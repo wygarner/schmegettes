@@ -10,7 +10,7 @@ Each package's `.env.example` lists its variables with placeholder values. Local
 
 | Variable | Package(s) | Secret | Production location |
 |---|---|---|---|
-| `PORT` | api, game | no | `fly.toml` `[env]` |
+| `PORT` | api, game | no | `fly.toml` `[env]`; on staging the launcher sets each one's |
 | `APP_ENV` | api, game, worker | no | api, game: set by the deploy command (`staging` / `production`); worker: `load-clues.yml` |
 | `LOG_LEVEL` | api, game, worker | no | `fly.toml` `[env]` (`info`) |
 | `DATABASE_URL` | api, game, worker | **yes** (the `app_service` password) | Fly secret. The Supabase transaction pooler URI (port 6543) as `app_service`, ending `?default_query_exec_mode=simple_protocol` ([deployment.md](../operations/deployment.md#database-roles-per-environment)) |
@@ -18,12 +18,12 @@ Each package's `.env.example` lists its variables with placeholder values. Local
 | `SUPABASE_URL` | api, game | no | Fly secret (not secret, kept with the rest) |
 | `SUPABASE_JWKS_URL` | api, game | no (public keys) | Fly secret: `{SUPABASE_URL}/auth/v1/.well-known/jwks.json` |
 | `ALLOWED_ORIGINS` | api, game | no | Fly secret: the web origin, `https://schmegettes.app` (staging `https://staging.schmegettes.app`). The api's also includes `http://localhost:5174`, so the devtools Admin page can call it |
-| `GAME_SOCKET_BASE_URL` | api | no | Fly secret: `wss://schmegettes-game-{staging,prod}.fly.dev` |
+| `GAME_SOCKET_BASE_URL` | api | no | Fly secret: production `wss://schmegettes-game-prod.fly.dev`, staging `wss://schmegettes-api-staging.fly.dev:8443` |
 | `STATUS_PAGE_API_TOKEN` | api | **yes** | Fly secret. Instatus API key for that environment's page; unset selects the no-op client |
 | `STATUS_PAGE_ID` | api | no | Fly secret alongside the token: the Instatus page ID for that environment |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | api, game | no | Fly secret, staged by the deploy command from the GitHub Environment variable. Unset: no telemetry is exported |
 | `OTEL_EXPORTER_OTLP_HEADERS` | api, game | **yes** (OTLP write token) | Fly secret, staged by the deploy command from the GitHub Environment secret |
-| `TEST_PANIC_ROOMS` | game | no | Staging game app only, as a Fly secret, set by hand for the forced-panic check and unset afterwards ([observability.md](../operations/observability.md#containment-in-the-game-server)). Ignored outside staging |
+| `TEST_PANIC_ROOMS` | game | no | Staging app only, as a Fly secret, set by hand for the forced-panic check and unset afterwards ([observability.md](../operations/observability.md#containment-in-the-game-server)). Ignored outside staging |
 | `REDIS_URL` | game | **yes** | host secret store. Listed in `game/.env.example` but not read yet: no service uses Redis |
 | `CLUE_DATASET_BASE_URL` | worker | no | `worker/.env`; in `load-clues.yml`, the repository or environment variable `CLUE_DATASET_BASE_URL` (required; the load fails without it). The repo ships no dataset or default URL: each operator, including anyone running a fork, supplies their own and is responsible for its rights |
 | `ANTHROPIC_API_KEY` | worker | **yes** | Read by `rate-clues` (and, later, the LLM judge). Local: `worker/.env`. Staging and production: `rate-clues.yml` sets it from `STAGING_ANTHROPIC_API_KEY` or `PROD_ANTHROPIC_API_KEY` (below) |
@@ -48,12 +48,12 @@ The deploy settings below (owner URLs, Fly and Vercel values, `VITE_*`, `GAME_SO
 |---|---|---|---|
 | `PROD_SUPABASE_DB_OWNER_URL` | secret | GitHub Environment `production` | the deploy command's migrations; `load-clues.yml`; `rate-clues.yml` |
 | `STAGING_SUPABASE_DB_OWNER_URL` | secret | GitHub Environment `staging` | the deploy command's migrations; `load-clues.yml`; `rate-clues.yml` |
-| `FLY_API_TOKEN_API`, `FLY_API_TOKEN_GAME` | secrets | GitHub Environments `staging` and `production`, each with that environment's per-app deploy token (`fly tokens create deploy -a {app}`) | The deploy command |
+| `FLY_API_TOKEN_API`, `FLY_API_TOKEN_GAME` | secrets | GitHub Environments `staging` and `production`, each with that environment's per-app deploy token (`fly tokens create deploy -a {app}`). Staging needs only `FLY_API_TOKEN_API` | The deploy command; `FLY_API_TOKEN_API` also `e2e.yml`'s start job and `mise run staging:start` / `staging:stop` |
 | `VERCEL_TOKEN` | secret | GitHub Environments `staging` and `production` | The deploy command |
-| `FLY_APP_API`, `FLY_APP_GAME` | variables | GitHub Environments: `schmegettes-{api,game}-staging` / `-prod` | The deploy command |
+| `FLY_APP_API`, `FLY_APP_GAME` | variables | GitHub Environments: `schmegettes-{api,game}-prod`; staging only `FLY_APP_API`, `schmegettes-api-staging` | The deploy command |
 | `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | variables | GitHub Environments (from the Vercel project's settings) | The deploy command |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_API_URL`, `VITE_STATUS_URL` | variables (public) | GitHub Environments | The deploy command's web build |
-| `GAME_SOCKET_ORIGIN` | variable (public) | GitHub Environments: `wss://schmegettes-game-{staging,prod}.fly.dev` | The deploy command, the web CSP's `connect-src` |
+| `GAME_SOCKET_ORIGIN` | variable (public) | GitHub Environments: production `wss://schmegettes-game-prod.fly.dev`, staging `wss://schmegettes-api-staging.fly.dev:8443` | The deploy command, the web CSP's `connect-src` |
 | `E2E_HOST_EMAIL` | variable (not secret) | GitHub Environment `staging` (**not set yet**): the E2E host account ([testing-strategy.md](../engineering/testing-strategy.md#6-end-to-end)) | `e2e.yml` |
 | `E2E_HOST_PASSWORD` | secret | GitHub Environment `staging` (**not set yet**) | `e2e.yml` |
 | `VITE_ENV` | build value (not secret) | Set by the deploy command to the environment name; unset locally. `staging` allows E2E mode; any other value compiles it out | web build |

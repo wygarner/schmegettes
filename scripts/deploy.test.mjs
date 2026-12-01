@@ -74,6 +74,7 @@ function harness({
   versions = () => SHA,
   annotation = () => 200,
   files = [],
+  machines = [{ id: "m1", state: "started" }],
 } = {}) {
   const branch = environment === "production" ? "production" : "develop";
   const calls = [];
@@ -100,7 +101,8 @@ function harness({
     runner: {
       capture: async (command, args, options) => {
         if (command === "git") return git(args);
-        calls.push({ kind: "capture", command, args, env: options.env });
+        calls.push({ kind: command === "flyctl" ? "machines" : "capture", command, args, env: options.env });
+        if (command === "flyctl") return { code: 0, stdout: JSON.stringify(machines) };
         return { code: 0, stdout: "FAKE-generated-signing-key" };
       },
       run: async (command, args, options) => {
@@ -215,7 +217,7 @@ test("preflight passes with zero mutating calls and prints environment, scope, c
   assert.match(text, /deploy preflight staging all/);
   assert.match(text, new RegExp(`commit {3}${SHA}`));
   assert.match(text, /Fly app schmegettes-api-staging/);
-  assert.match(text, /migrate → api → game → web → verify/);
+  assert.match(text, /migrate → services → web → verify/);
   assert.match(text, /Preflight passed; nothing was changed/);
 });
 
@@ -225,7 +227,7 @@ test("preflight fails before any change on a dirty checkout, wrong commit, stale
     [{ ancestor: false }, /staging deploys only a commit on origin\/develop/],
     [{ tip: "" }, /origin\/develop is missing; run `git fetch origin`/],
     [{ tools: ["git", "flyctl", "bun", "node"] }, /supabase is not on PATH/],
-    [{ env: { ...CONFIG, FLY_API_TOKEN_GAME: "" } }, /FLY_API_TOKEN_GAME is not set/],
+    [{ env: { ...CONFIG, FLY_API_TOKEN_API: "" } }, /FLY_API_TOKEN_API is not set/],
     [
       { env: { ...CONFIG, WEB_VERSION_URL: "http://web.fake.test/version.json" } },
       /WEB_VERSION_URL must be an https URL/,
@@ -271,10 +273,22 @@ test("each scope requires only its own variables and tools", () => {
     tools: ["git", "supabase"],
   });
   assert.deepEqual(requirements("production", "migrate").vars, ["PROD_SUPABASE_DB_OWNER_URL"]);
-  assert.deepEqual(requirements("staging", "api"), {
+  assert.deepEqual(requirements("production", "api"), {
     vars: ["FLY_APP_API", "FLY_API_TOKEN_API", "API_VERSION_URL"],
     tools: ["git", "flyctl"],
   });
+  assert.deepEqual(requirements("production", "game").vars, ["FLY_APP_GAME", "FLY_API_TOKEN_GAME", "GAME_VERSION_URL"]);
+  // Staging's api and game share one machine, in the api app.
+  for (const scope of ["api", "game"])
+    assert.deepEqual(requirements("staging", scope).vars, [
+      "FLY_APP_API",
+      "FLY_API_TOKEN_API",
+      "API_VERSION_URL",
+      "GAME_VERSION_URL",
+    ]);
+  assert.ok(
+    !requirements("staging", "all").vars.some((name) => name === "FLY_APP_GAME" || name === "FLY_API_TOKEN_GAME"),
+  );
   assert.ok(!requirements("staging", "web").vars.some((name) => name.includes("FLY") || name.includes("SUPABASE_DB")));
   assert.ok(requirements("staging", "all").vars.includes("STAGING_SUPABASE_DB_OWNER_URL"));
   assert.ok(!requirements("staging", "all").vars.includes("PROD_SUPABASE_DB_OWNER_URL"));
@@ -287,7 +301,7 @@ test("each scope requires only its own variables and tools", () => {
   // An api-only deploy doesn't need web or database configuration.
   const apiOnly = { FLY_APP_API: "a", FLY_API_TOKEN_API: "t", API_VERSION_URL: "https://x.test/version" };
   assert.deepEqual(
-    checkConfig("staging", "api", apiOnly, () => true),
+    checkConfig("production", "api", apiOnly, () => true),
     [],
   );
 });
@@ -295,28 +309,86 @@ test("each scope requires only its own variables and tools", () => {
 // --- full deploy ------------------------------------------------------------------------------
 
 test("a full deploy migrates first, then api, game and web, then verifies all three", async () => {
-  const h = harness();
-  const { code, text } = await h.run("run", "staging", "all");
-  assert.equal(code, 0);
-  assert.deepEqual(stepOrder(h), [
-    "supabase:gen",
-    "supabase:db",
-    "fly:api",
-    "fly:game",
-    "bun:install",
-    "bun:run",
-    "node:web/scripts/vercel-deploy.mjs",
-  ]);
-  assert.deepEqual(
-    h.calls.filter((c) => c.kind === "fetch").map((c) => c.url),
-    [CONFIG.API_VERSION_URL, CONFIG.GAME_VERSION_URL, CONFIG.WEB_VERSION_URL],
-  );
-  assert.match(text, new RegExp(`Deployed ${SHA} to staging: migrations, api, game and web all verified`));
+  for (const [environment, services] of [
+    ["staging", ["fly:staging"]],
+    ["production", ["fly:api", "fly:game"]],
+  ]) {
+    const h = harness({ environment });
+    const { code, text } = await h.run("run", environment, "all");
+    assert.equal(code, 0);
+    assert.deepEqual(stepOrder(h), [
+      "supabase:gen",
+      "supabase:db",
+      ...services,
+      "bun:install",
+      "bun:run",
+      "node:web/scripts/vercel-deploy.mjs",
+    ]);
+    assert.deepEqual(
+      h.calls.filter((c) => c.kind === "fetch").map((c) => c.url),
+      [CONFIG.API_VERSION_URL, CONFIG.GAME_VERSION_URL, CONFIG.WEB_VERSION_URL],
+    );
+    assert.match(text, new RegExp(`Deployed ${SHA} to ${environment}: migrations, api, game and web all verified`));
+  }
+});
+
+test("staging deploys api and game as one image to the api app's one machine", async () => {
+  for (const scope of ["all", "api", "game"]) {
+    const h = harness();
+    const { code, text } = await h.run("run", "staging", scope);
+    assert.equal(code, 0);
+    const deploys = h.runs().filter((c) => c.command === "flyctl");
+    assert.equal(deploys.length, 1);
+    assert.deepEqual(deploys[0].args.slice(2, 8), [
+      "--config",
+      "staging/fly.toml",
+      "--dockerfile",
+      "staging/Dockerfile",
+      "--app",
+      "schmegettes-api-staging",
+    ]);
+    assert.ok(deploys[0].args.includes("--ha=false") && deploys[0].args.includes("APP_ENV=staging"));
+    assert.equal(deploys[0].env.FLY_API_TOKEN, SECRETS.FLY_API_TOKEN_API);
+    for (const c of h.calls.filter((c) => c.kind === "machines"))
+      assert.equal(c.env.FLY_API_TOKEN, SECRETS.FLY_API_TOKEN_API);
+    const fetched = h.calls.filter((c) => c.kind === "fetch").map((c) => c.url);
+    assert.ok(fetched.includes(CONFIG.API_VERSION_URL) && fetched.includes(CONFIG.GAME_VERSION_URL));
+    if (scope !== "all") assert.match(text, /Only api and game changed/);
+  }
+});
+
+test("a stopped staging machine is started after its deploy and before verify", async () => {
+  const h = harness({ machines: [{ id: "m1", state: "stopped" }] });
+  assert.equal((await h.run("run", "staging", "all")).code, 0);
+  const fly = h
+    .runs()
+    .filter((c) => c.command === "flyctl")
+    .map((c) => c.args.slice(0, 3).join(" "));
+  assert.deepEqual(fly, ["deploy . --config", "machine start m1", "machine start m1"]);
+  const uploadAt = h.calls.findIndex((c) => c.args?.[0] === "web/scripts/vercel-deploy.mjs");
+  const lastStart = h.calls.findLastIndex((c) => c.args?.[1] === "start");
+  assert.ok(lastStart > uploadAt && lastStart < h.calls.findIndex((c) => c.kind === "fetch"));
+});
+
+test("staging is not deployed when its app has two machines, and production never lists machines", async () => {
+  const two = harness({
+    machines: [
+      { id: "m1", state: "started" },
+      { id: "m2", state: "stopped" },
+    ],
+  });
+  const { code, text } = await two.run("run", "staging", "api");
+  assert.equal(code, 1);
+  assert.match(text, /has 2 machines; staging runs on exactly one/);
+  assert.ok(!two.runs().some((c) => c.command === "flyctl"));
+  const production = harness({ environment: "production" });
+  await production.run("run", "production", "all");
+  assert.ok(!production.calls.some((c) => c.kind === "machines"));
 });
 
 test("Fly deploys carry the exact flags, the SHA label and only their own token", async () => {
-  const h = harness();
-  await h.run("run", "staging", "all");
+  const h = harness({ environment: "production" });
+  await h.run("run", "production", "all");
   const [api, game] = h.runs().filter((c) => c.command === "flyctl");
   assert.deepEqual(api.args, [
     "deploy",
@@ -333,12 +405,12 @@ test("Fly deploys carry the exact flags, the SHA label and only their own token"
     "--image-label",
     SHA,
     "--env",
-    "APP_ENV=staging",
+    "APP_ENV=production",
+    "--ha=false",
     "--wait-timeout",
     "10m",
   ]);
   assert.ok(game.args.includes("--ha=false"));
-  assert.ok(!api.args.includes("--ha=false"));
   assert.ok(game.args.includes("game/fly.toml") && game.args.includes("schmegettes-game-staging"));
   assert.equal(api.env.FLY_API_TOKEN, SECRETS.FLY_API_TOKEN_API);
   assert.equal(game.env.FLY_API_TOKEN, SECRETS.FLY_API_TOKEN_GAME);
@@ -387,7 +459,7 @@ test("a migration failure starts no service deploy", async () => {
   assert.equal(code, 1);
   assert.ok(!h.runs().some((c) => c.command === "flyctl" || c.command === "bun" || c.command === "node"));
   assert.match(text, /✖ migrate: failed/);
-  assert.match(text, /· api: not started/);
+  assert.match(text, /· services: not started/);
   assert.match(text, /No service was deployed/);
   assert.ok(!/Deployed .* to staging/.test(text));
 });
@@ -400,6 +472,7 @@ test("a later failure reports exactly what deployed, what failed and the rollbac
   ];
   for (const [failing, done, notStarted] of cases) {
     const h = harness({
+      environment: "production",
       runCode: (c) =>
         failing === "web"
           ? c.args[0] === "web/scripts/vercel-deploy.mjs"
@@ -409,7 +482,7 @@ test("a later failure reports exactly what deployed, what failed and the rollbac
             ? 1
             : 0,
     });
-    const { code, text } = await h.run("run", "staging", "all");
+    const { code, text } = await h.run("run", "production", "all");
     assert.equal(code, 1, failing);
     assert.match(text, /✔ migrate: done/);
     assert.match(text, new RegExp(`✖ ${failing}: failed`));
@@ -417,8 +490,19 @@ test("a later failure reports exactly what deployed, what failed and the rollbac
     for (const step of notStarted) assert.match(text, new RegExp(`· ${step}: not started`));
     if (done.length) assert.match(text, new RegExp(`${done.join(", ")} now run ${SHA}`));
     assert.ok(text.includes(ROLLBACK_REF));
-    assert.match(text, /Do not treat staging as deployed/);
+    assert.match(text, /Do not treat production as deployed/);
   }
+});
+
+test("a failed staging services deploy names the step, and a done one names both components", async () => {
+  const failed = harness({ runCode: (c) => (c.command === "flyctl" ? 1 : 0) });
+  const first = await failed.run("run", "staging", "all");
+  assert.equal(first.code, 1);
+  assert.match(first.text, /✖ services: failed/);
+  assert.match(first.text, /· web: not started/);
+  assert.ok(!/now run/.test(first.text));
+  const web = harness({ runCode: (c) => (c.args[0] === "web/scripts/vercel-deploy.mjs" ? 1 : 0) });
+  assert.match((await web.run("run", "staging", "all")).text, new RegExp(`api, game now run ${SHA}`));
 });
 
 test("a verification failure after every deploy is a failed deploy", async () => {
@@ -439,14 +523,14 @@ test("a crashing step is reported as a failure, not an unhandled error", async (
   });
   const { code, text } = await h.run("run", "staging", "api");
   assert.equal(code, 1);
-  assert.match(text, /api: spawn flyctl ENOENT/);
+  assert.match(text, /services: spawn flyctl ENOENT/);
 });
 
 // --- component deploys ------------------------------------------------------------------------
 
 test("a component deploy touches and verifies only that component and says the rest may differ", async () => {
-  const h = harness({ versions: (url) => (url === CONFIG.API_VERSION_URL ? SHA : OLD) });
-  const { code, text } = await h.run("run", "staging", "api");
+  const h = harness({ environment: "production", versions: (url) => (url === CONFIG.API_VERSION_URL ? SHA : OLD) });
+  const { code, text } = await h.run("run", "production", "api");
   assert.equal(code, 0);
   assert.deepEqual(stepOrder(h), ["fly:api"]);
   assert.deepEqual(
@@ -454,7 +538,7 @@ test("a component deploy touches and verifies only that component and says the r
     [CONFIG.API_VERSION_URL],
   );
   assert.match(text, /Only api changed: the other components may run other commits/);
-  assert.match(text, /mise run deploy -- verify staging all/);
+  assert.match(text, /mise run deploy -- verify production all/);
   assert.ok(!/Deployed .* to staging: migrations/.test(text));
 });
 
@@ -552,9 +636,14 @@ test("secrets are redacted from text and removed from child environments", () =>
 });
 
 test("plan lists the steps for each scope", () => {
-  assert.deepEqual(plan("all"), ["migrate", "api", "game", "web", "verify"]);
-  assert.deepEqual(plan("migrate"), ["migrate"]);
-  assert.deepEqual(plan("web"), ["web", "verify"]);
+  assert.deepEqual(plan("production", "all"), ["migrate", "api", "game", "web", "verify"]);
+  assert.deepEqual(plan("production", "game"), ["game", "verify"]);
+  assert.deepEqual(plan("staging", "all"), ["migrate", "services", "web", "verify"]);
+  for (const scope of ["api", "game"]) assert.deepEqual(plan("staging", scope), ["services", "verify"]);
+  for (const environment of ["staging", "production"]) {
+    assert.deepEqual(plan(environment, "migrate"), ["migrate"]);
+    assert.deepEqual(plan(environment, "web"), ["web", "verify"]);
+  }
 });
 
 // --- workflows --------------------------------------------------------------------------------
@@ -605,8 +694,8 @@ const withTelemetry = { ...CONFIG, ...SECRETS, ...TELEMETRY };
 const annotations = (h) => h.calls.filter((c) => c.kind === "fetch" && c.url.endsWith("/api/annotations"));
 
 test("telemetry secrets are staged on each Fly app before its deploy, on stdin and never in arguments", async () => {
-  const h = harness({ env: withTelemetry });
-  const { code } = await h.run("run", "staging", "all");
+  const h = harness({ env: withTelemetry, environment: "production" });
+  const { code } = await h.run("run", "production", "all");
   assert.equal(code, 0);
   const fly = h.runs().filter((c) => c.command === "flyctl");
   assert.deepEqual(
@@ -636,12 +725,22 @@ test("telemetry secrets are staged on each Fly app before its deploy, on stdin a
   }
 });
 
+test("staging's telemetry secrets are staged once, on the api app", async () => {
+  const h = harness({ env: withTelemetry });
+  await h.run("run", "staging", "all");
+  const imports = h.runs().filter((c) => c.args[0] === "secrets");
+  assert.deepEqual(
+    imports.map((c) => c.args.at(-1)),
+    ["schmegettes-api-staging"],
+  );
+});
+
 test("a failed secret import stops that component's deploy", async () => {
   const h = harness({ env: withTelemetry, runCode: (c) => (c.args[0] === "secrets" ? 1 : 0) });
   const { code, text } = await h.run("run", "staging", "api");
   assert.equal(code, 1);
   assert.ok(!h.runs().some((c) => c.args[0] === "deploy"));
-  assert.match(text, /✖ api failed/);
+  assert.match(text, /✖ services failed/);
 });
 
 test("the web build and the CSP get VITE_FARO_URL when it is set", async () => {
@@ -671,12 +770,12 @@ test("a deploy writes a Grafana annotation with the commit, environment and scop
 });
 
 test("a failed deploy is annotated with failed and the step", async () => {
-  const h = harness({ env: withTelemetry, runCode: (c) => (c.args[3] === "game/fly.toml" ? 1 : 0) });
+  const h = harness({ env: withTelemetry, runCode: (c) => (c.args[3] === "staging/fly.toml" ? 1 : 0) });
   const { code } = await h.run("run", "staging", "all");
   assert.equal(code, 1);
   const body = JSON.parse(annotations(h)[0].options.body);
-  assert.deepEqual(body.tags, ["deploy", "staging", "all", "failed", "failed:game"]);
-  assert.match(body.text, /\(failed at game\)$/);
+  assert.deepEqual(body.tags, ["deploy", "staging", "all", "failed", "failed:services"]);
+  assert.match(body.text, /\(failed at services\)$/);
 });
 
 test("an annotation failure is a warning, never a failed deploy", async () => {

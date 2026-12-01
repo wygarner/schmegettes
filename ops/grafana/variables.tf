@@ -29,7 +29,7 @@ variable "alert_email" {
 variable "health_targets" {
   description = <<-EOT
     HEALTH_TARGETS: per environment, the URLs the uptime checks fetch, e.g.
-    {"production": {"api": "https://…/healthz", "game": "https://…/healthz", "web": "https://…/"}, "staging": {…}}
+    {"production": {"api": "https://…/healthz", "game": "https://…/healthz", "web": "https://…/"}}. Environments left out get no uptime checks and no uptime rule.
   EOT
   type        = map(map(string))
 }

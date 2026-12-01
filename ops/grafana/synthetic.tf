@@ -1,5 +1,6 @@
-# Uptime checks from outside Fly: each environment's api and game /healthz and the web home
-# page, every 60 s from two probes. Targets come from HEALTH_TARGETS; no hostname is committed.
+# Uptime checks from outside Fly: api and game /healthz and the web home page of each
+# environment in HEALTH_TARGETS (production; staging stops when idle), every 60 s from two
+# probes. No hostname is committed.
 data "grafana_synthetic_monitoring_probes" "all" {}
 
 locals {

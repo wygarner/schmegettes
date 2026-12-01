@@ -10,6 +10,7 @@ Structured JSON logs from every service, written to stdout. `api` and `game` als
 |---|---|---|
 | `game` | `log/slog` with `slog.NewJSONHandler` | Base fields `service`, `env` set in `main.go` |
 | `api` | Go `log/slog`, JSON handler | One line per request |
+| `golib/cmd/staging` | `golib/logging` | Staging's launcher. `service` is `staging`; the program it means is `child` |
 | `worker` | `structlog` with `JSONRenderer` | |
 | `web` | `console.error` only where a failure is caught, then show it in the UI | Never print tokens or answers in the browser console |
 

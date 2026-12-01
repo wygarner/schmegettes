@@ -9,11 +9,12 @@
 // Configuration comes only from the process environment (never a .env file), and secret values
 // never reach output: child processes get them through their environment, and everything they
 // print is redacted.
-import { spawn, spawnSync } from "node:child_process";
 import { existsSync, unlinkSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { contentSecurityPolicy } from "../web/scripts/vercel-deploy.mjs";
+import { realRunner } from "./run.mjs";
+import { ensureStarted, onlyMachine } from "./staging.mjs";
 
 export const ENVIRONMENTS = ["staging", "production"];
 export const COMPONENTS = ["api", "game", "web"];
@@ -43,9 +44,20 @@ export const SECRET_NAMES = [
 
 const VERSION_URL = { api: "API_VERSION_URL", game: "GAME_VERSION_URL", web: "WEB_VERSION_URL" };
 
+/**
+ * The components a scope deploys. Staging's api and game share one machine and one image
+ * (staging/fly.toml), so deploying either deploys both.
+ */
+export function deployedBy(environment, scope) {
+  if (scope === "all") return COMPONENTS;
+  if (scope === "migrate") return [];
+  if (environment === "staging" && scope !== "web") return ["api", "game"];
+  return [scope];
+}
+
 /** What each scope needs: environment variables and tools on PATH. */
 export function requirements(environment, scope) {
-  const parts = scope === "all" ? ["migrate", ...COMPONENTS] : [scope];
+  const parts = [...(scope === "all" || scope === "migrate" ? ["migrate"] : []), ...deployedBy(environment, scope)];
   const vars = [];
   const tools = ["git"];
   for (const part of parts) {
@@ -58,7 +70,8 @@ export function requirements(environment, scope) {
       tools.push("flyctl");
     }
     if (part === "game") {
-      vars.push("FLY_APP_GAME", "FLY_API_TOKEN_GAME", VERSION_URL.game);
+      if (environment !== "staging") vars.push("FLY_APP_GAME", "FLY_API_TOKEN_GAME");
+      vars.push(VERSION_URL.game);
       tools.push("flyctl");
     }
     if (part === "web") {
@@ -85,6 +98,7 @@ export const USAGE = `Deploy staging or production from this checkout (docs/syst
   mise run deploy -- run <staging|production> <all|migrate|api|game|web>
       all: migrations, api, game, web, then verify all three run this commit.
       migrate: migrations only. api, game, web: that component only, then verify it.
+      On staging api and game share one machine: either scope deploys and verifies both.
   mise run deploy -- verify <staging|production> [all|api|game|web] [--sha <full sha>]
       Check which commit is running (default: this checkout's HEAD). Changes nothing.
 
@@ -96,6 +110,7 @@ Configuration (process environment only; use one shell or secret-manager profile
   migrate  STAGING_SUPABASE_DB_OWNER_URL or PROD_SUPABASE_DB_OWNER_URL
   api      FLY_APP_API, FLY_API_TOKEN_API, API_VERSION_URL
   game     FLY_APP_GAME, FLY_API_TOKEN_GAME, GAME_VERSION_URL
+           (staging: FLY_APP_API, FLY_API_TOKEN_API and both version URLs, for api or game)
   web      VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_API_URL, VITE_STATUS_URL (optional),
            GAME_SOCKET_ORIGIN, VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID, WEB_VERSION_URL,
            VITE_FARO_URL (optional: web errors to Grafana Faro)
@@ -281,10 +296,11 @@ export async function verifyVersions(
 }
 
 /** The steps of one run, in order. */
-export function plan(scope) {
-  if (scope === "all") return ["migrate", "api", "game", "web", "verify"];
+export function plan(environment, scope) {
   if (scope === "migrate") return ["migrate"];
-  return [scope, "verify"];
+  const services = environment === "staging" ? ["services"] : ["api", "game"];
+  if (scope === "all") return ["migrate", ...services, "web", "verify"];
+  return [environment === "staging" && scope !== "web" ? "services" : scope, "verify"];
 }
 
 export async function main(argv, deps) {
@@ -333,7 +349,8 @@ export async function main(argv, deps) {
   say(`deploy ${operation} ${environment} ${scope}`);
   say(`  commit   ${checkout.sha || "(none)"}`);
   const { vars } = requirements(environment, scope);
-  if (vars.includes("FLY_APP_API") && env.FLY_APP_API) say(`  api      Fly app ${env.FLY_APP_API}`);
+  if (vars.includes("FLY_APP_API") && env.FLY_APP_API)
+    say(`  ${environment === "staging" ? "services" : "api     "} Fly app ${env.FLY_APP_API}`);
   if (vars.includes("FLY_APP_GAME") && env.FLY_APP_GAME) say(`  game     Fly app ${env.FLY_APP_GAME}`);
   if (vars.includes("VERCEL_PROJECT_ID") && env.VERCEL_PROJECT_ID)
     say(`  web      Vercel project ${env.VERCEL_PROJECT_ID}`);
@@ -349,7 +366,7 @@ export async function main(argv, deps) {
   if (vars.includes("VERCEL_PROJECT_ID"))
     say(`  faro     ${telemetry.faro ? `on (${hostOf(env.VITE_FARO_URL)})` : "not configured; off"}`);
   say(`  annotate ${telemetry.annotate ? `Grafana at ${hostOf(env.GRAFANA_URL)}` : "not configured; skipped"}`);
-  say(`  steps    ${plan(scope).join(" → ")}`);
+  say(`  steps    ${plan(environment, scope).join(" → ")}`);
   if (problems.length > 0) {
     err(redact(`Preflight failed; nothing was changed:\n${problems.map((p) => `  ✖ ${p}`).join("\n")}`));
     return 2;
@@ -364,15 +381,14 @@ export async function main(argv, deps) {
 async function runSteps(environment, scope, sha, deps, say) {
   const { env, runner, root } = deps;
   const redact = redactor(env);
-  const steps = plan(scope);
+  const steps = plan(environment, scope);
   const state = Object.fromEntries(steps.map((step) => [step, "not started"]));
   const exec = (command, args, extra = {}, input) =>
     runner.run(command, args, { cwd: root, env: childEnv(env, extra), redact, input });
   const telemetry = telemetryConfig(scope, env);
 
-  const deployFly = async (component) => {
-    const app = component === "api" ? env.FLY_APP_API : env.FLY_APP_GAME;
-    const token = component === "api" ? env.FLY_API_TOKEN_API : env.FLY_API_TOKEN_GAME;
+  // One Fly app's deploy. `dir` holds its fly.toml and Dockerfile.
+  const deployFly = async (dir, app, token) => {
     if (telemetry.flySecrets) {
       // Staged, so the deploy below applies them. Values go on stdin, never in arguments.
       const lines = `OTEL_EXPORTER_OTLP_ENDPOINT=${env.OTEL_EXPORTER_OTLP_ENDPOINT}\nOTEL_EXPORTER_OTLP_HEADERS=${env.OTEL_EXPORTER_OTLP_HEADERS}\n`;
@@ -385,14 +401,19 @@ async function runSteps(environment, scope, sha, deps, say) {
       );
       if (staged !== 0) return staged;
     }
-    const args = ["deploy", ".", "--config", `${component}/fly.toml`, "--dockerfile", `${component}/Dockerfile`];
+    const args = ["deploy", ".", "--config", `${dir}/fly.toml`, "--dockerfile", `${dir}/Dockerfile`];
     args.push("--app", app, "--remote-only", "--build-arg", `GIT_SHA=${sha}`, "--image-label", sha);
     args.push("--env", `APP_ENV=${environment}`);
-    // game runs on exactly one machine (game/fly.toml explains why).
-    if (component === "game") args.push("--ha=false");
-    args.push("--wait-timeout", "10m");
+    // One machine per app: game rooms never split (game/fly.toml), and Fly's free allowance is
+    // three machines (deployment.md).
+    args.push("--ha=false", "--wait-timeout", "10m");
     return exec("flyctl", args, { FLY_API_TOKEN: token });
   };
+  const stagingFly = () => ({
+    env: childEnv(env, { FLY_API_TOKEN: env.FLY_API_TOKEN_API }),
+    capture: (command, args, options) => runner.capture(command, args, { cwd: root, ...options }),
+    run: (command, args, options) => runner.run(command, args, { cwd: root, redact, ...options }),
+  });
 
   const actions = {
     migrate: async () => {
@@ -416,8 +437,14 @@ async function runSteps(environment, scope, sha, deps, say) {
         if (created && deps.fs.exists(keyPath)) deps.fs.remove(keyPath);
       }
     },
-    api: () => deployFly("api"),
-    game: () => deployFly("game"),
+    api: () => deployFly("api", env.FLY_APP_API, env.FLY_API_TOKEN_API),
+    game: () => deployFly("game", env.FLY_APP_GAME, env.FLY_API_TOKEN_GAME),
+    // Staging's api and game. A deploy can leave a stopped machine stopped, so it is started here.
+    services: async () => {
+      await onlyMachine(env.FLY_APP_API, stagingFly());
+      const code = await deployFly("staging", env.FLY_APP_API, env.FLY_API_TOKEN_API);
+      return code === 0 ? ensureStarted(env.FLY_APP_API, stagingFly()) : code;
+    },
     web: async () => {
       const install = await exec("bun", ["install", "--frozen-lockfile"]);
       if (install !== 0) return install;
@@ -430,7 +457,12 @@ async function runSteps(environment, scope, sha, deps, say) {
       return exec("node", ["web/scripts/vercel-deploy.mjs"], { VERCEL_TOKEN: env.VERCEL_TOKEN, GIT_SHA: sha });
     },
     verify: async () => {
-      const components = scope === "all" ? COMPONENTS : [scope];
+      const components = deployedBy(environment, scope);
+      // Staging stops when idle, and the web deploy takes a while.
+      if (environment === "staging" && components.includes("api")) {
+        const code = await ensureStarted(env.FLY_APP_API, stagingFly());
+        if (code !== 0) return code;
+      }
       const urls = Object.fromEntries(components.map((c) => [c, env[VERSION_URL[c]]]));
       const result = await verifyVersions(urls, sha, deps);
       for (const component of components)
@@ -488,9 +520,10 @@ async function runSteps(environment, scope, sha, deps, say) {
   if (scope === "all") say(`Deployed ${sha} to ${environment}: migrations, api, game and web all verified.`);
   else if (scope === "migrate") say(`Migrations applied to ${environment} from ${sha}. No service was deployed.`);
   else {
-    say(`Deployed ${scope} at ${sha} to ${environment} and verified it.`);
+    const changed = deployedBy(environment, scope).join(" and ");
+    say(`Deployed ${changed} at ${sha} to ${environment} and verified it.`);
     say(
-      `Only ${scope} changed: the other components may run other commits. Check with \`mise run deploy -- verify ${environment} all\`.`,
+      `Only ${changed} changed: the other components may run other commits. Check with \`mise run deploy -- verify ${environment} all\`.`,
     );
   }
   return 0;
@@ -501,7 +534,7 @@ function summarize(environment, scope, sha, state, say) {
   say(`Deploy of ${sha} to ${environment} (${scope}) did NOT complete:`);
   for (const [step, status] of Object.entries(state))
     say(`  ${status === "done" ? "✔" : status === "failed" ? "✖" : "·"} ${step}: ${status}`);
-  const deployed = COMPONENTS.filter((c) => state[c] === "done");
+  const deployed = COMPONENTS.filter((c) => state[c === "web" || !("services" in state) ? c : "services"] === "done");
   if (state.migrate === "done") say("Migrations were applied (they are additive and are not rolled back).");
   if (deployed.length > 0) {
     say(`${deployed.join(", ")} now run ${sha}; the rest of ${environment} may run an older commit.`);
@@ -517,42 +550,6 @@ function summarize(environment, scope, sha, state, say) {
 function onPath(tool, env) {
   return (env.PATH ?? "").split(delimiter).some((dir) => dir && existsSync(join(dir, tool)));
 }
-
-function lineRedactingPipe(stream, write, redact) {
-  let buffer = "";
-  stream.setEncoding("utf8");
-  stream.on("data", (chunk) => {
-    buffer += chunk;
-    const lines = buffer.split("\n");
-    buffer = lines.pop();
-    for (const line of lines) write(`${redact(line)}\n`);
-  });
-  stream.on("end", () => {
-    if (buffer) write(redact(buffer));
-  });
-}
-
-export const realRunner = {
-  capture(command, args, { cwd, env }) {
-    const result = spawnSync(command, args, { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-    return { code: result.status ?? 1, stdout: result.stdout ?? "" };
-  },
-  run(command, args, { cwd, env, redact, input }) {
-    return new Promise((resolve) => {
-      // input (secret values, for example) goes to the child's stdin and is never printed.
-      const child = spawn(command, args, {
-        cwd,
-        env,
-        stdio: [input === undefined ? "inherit" : "pipe", "pipe", "pipe"],
-      });
-      if (input !== undefined) child.stdin.end(input);
-      lineRedactingPipe(child.stdout, (text) => process.stdout.write(text), redact);
-      lineRedactingPipe(child.stderr, (text) => process.stderr.write(text), redact);
-      child.on("error", () => resolve(127));
-      child.on("close", (code) => resolve(code ?? 1));
-    });
-  },
-};
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = fileURLToPath(new URL("..", import.meta.url));

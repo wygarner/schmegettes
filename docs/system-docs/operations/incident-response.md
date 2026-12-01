@@ -18,8 +18,8 @@ The `env` label is in every alert email's subject (`env=production` or `env=stag
 ## The first five checks
 
 1. **The "tonight" dashboard** (Grafana → Schmegettes → "is tonight's game OK?"), with the alert's environment selected. What changed, and when?
-2. **`/healthz`** on api and game for that environment (the URLs are in `HEALTH_TARGETS`). `ok` means the service and its database connection are up; `degraded` means the database is unreachable.
-3. **Fly:** `fly status -a <app>` and `fly logs -a <app>` for api and game. Look for restarts, failed health checks, out-of-memory kills, and `ERROR` lines. For a "Live game broken" alert, search the logs for "room crashed" or "phase stuck" to get the `room_id` and `game_id`, then search Grafana's logs for that `room_id` and open the trace from any line's `trace_id`.
+2. **`/healthz`** on api and game for that environment (production's URLs are in `HEALTH_TARGETS`; staging has no uptime check, and its URLs are in [deployment.md](./deployment.md#staging-runs-on-one-machine)). `ok` means the service and its database connection are up; `degraded` means the database is unreachable.
+3. **Fly:** `fly status -a <app>` and `fly logs -a <app>` for api and game (staging: both are in `schmegettes-api-staging`, which is stopped when idle). Look for restarts, failed health checks, out-of-memory kills, and `ERROR` lines. For a "Live game broken" alert, search the logs for "room crashed" or "phase stuck" to get the `room_id` and `game_id`, then search Grafana's logs for that `room_id` and open the trace from any line's `trace_id`.
 4. **The last deploy annotation** on the dashboard. If the problem started at a deploy, roll back (below) before debugging.
 5. **Supabase status** (status.supabase.com) and the project's dashboard for that environment: database health, connection count, Auth errors.
 

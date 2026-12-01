@@ -19,45 +19,50 @@ resource "grafana_rule_group" "schmegettes" {
   folder_uid       = grafana_folder.schmegettes.uid
   interval_seconds = 60
 
-  # 1. Uptime: every probe has failed a check for 2 minutes (one flaky probe doesn't page).
-  rule {
-    name      = "Uptime check failing (${each.key})"
-    condition = "B"
-    for       = "2m"
-    labels    = { env = each.key, kind = "uptime" }
-    annotations = {
-      summary     = "{{ $labels.job }} has failed its uptime check from every probe for 2 minutes."
-      runbook_url = "docs/system-docs/operations/incident-response.md"
-    }
-    no_data_state  = "Alerting"
-    exec_err_state = "Error"
+  # 1. Uptime: every probe has failed a check for 2 minutes (one flaky probe doesn't page). Only
+  # for environments with uptime checks: no data alerts, and staging stops when idle.
+  dynamic "rule" {
+    for_each = contains(keys(var.health_targets), each.key) ? [each.key] : []
 
-    data {
-      ref_id         = "A"
-      datasource_uid = local.prom.uid
-      relative_time_range {
-        from = 300
-        to   = 0
+    content {
+      name      = "Uptime check failing (${each.key})"
+      condition = "B"
+      for       = "2m"
+      labels    = { env = each.key, kind = "uptime" }
+      annotations = {
+        summary     = "{{ $labels.job }} has failed its uptime check from every probe for 2 minutes."
+        runbook_url = "docs/system-docs/operations/incident-response.md"
       }
-      model = jsonencode({
-        refId   = "A"
-        instant = true
-        expr    = "max by (job) (probe_success{job=~\"schmegettes-${each.key}-.*\"})"
-      })
-    }
-    data {
-      ref_id         = "B"
-      datasource_uid = "__expr__"
-      relative_time_range {
-        from = 0
-        to   = 0
+      no_data_state  = "Alerting"
+      exec_err_state = "Error"
+
+      data {
+        ref_id         = "A"
+        datasource_uid = local.prom.uid
+        relative_time_range {
+          from = 300
+          to   = 0
+        }
+        model = jsonencode({
+          refId   = "A"
+          instant = true
+          expr    = "max by (job) (probe_success{job=~\"schmegettes-${each.key}-.*\"})"
+        })
       }
-      model = jsonencode({
-        refId      = "B"
-        type       = "threshold"
-        expression = "A"
-        conditions = [{ evaluator = { type = "lt", params = [1] } }]
-      })
+      data {
+        ref_id         = "B"
+        datasource_uid = "__expr__"
+        relative_time_range {
+          from = 0
+          to   = 0
+        }
+        model = jsonencode({
+          refId      = "B"
+          type       = "threshold"
+          expression = "A"
+          conditions = [{ evaluator = { type = "lt", params = [1] } }]
+        })
+      }
     }
   }
 
@@ -209,7 +214,50 @@ resource "grafana_rule_group" "schmegettes" {
     }
   }
 
-  # 5. A failed deploy verification is not a rule here: GitHub emails the failed workflow, and
+  # 5. Someone was given the app's Admin screen. One alert instance per request, so a second
+  # grant while the first is firing emails too.
+  rule {
+    name      = "App admin added (${each.key})"
+    condition = "B"
+    for       = "0s"
+    labels    = { env = each.key, kind = "app_admin_added" }
+    annotations = {
+      summary     = "A grantor gave an account the app's Admin screen. If you don't recognize it, follow the runbook."
+      runbook_url = "docs/system-docs/operations/incident-response.md"
+    }
+    no_data_state  = "OK"
+    exec_err_state = "Error"
+
+    data {
+      ref_id         = "A"
+      datasource_uid = local.loki.uid
+      relative_time_range {
+        from = 600
+        to   = 0
+      }
+      model = jsonencode({
+        refId     = "A"
+        queryType = "instant"
+        expr      = "sum by (request_id) (count_over_time({deployment_environment=\"${each.key}\", service_name=\"api\"} |= \"app admin added\" [10m]))"
+      })
+    }
+    data {
+      ref_id         = "B"
+      datasource_uid = "__expr__"
+      relative_time_range {
+        from = 0
+        to   = 0
+      }
+      model = jsonencode({
+        refId      = "B"
+        type       = "threshold"
+        expression = "A"
+        conditions = [{ evaluator = { type = "gt", params = [0] } }]
+      })
+    }
+  }
+
+  # 6. A failed deploy verification is not a rule here: GitHub emails the failed workflow, and
   # the deploy command writes a "failed" deploy annotation (observability.md).
 }
 

@@ -24,6 +24,11 @@ const routes = (): Route[] => vercelConfig(env).routes as Route[];
 const directive = (csp: string, name: string) => csp.split("; ").find((d) => d.startsWith(`${name} `));
 
 describe("contentSecurityPolicy", () => {
+  it("keeps the game socket's port", () => {
+    const csp = contentSecurityPolicy({ ...env, GAME_SOCKET_ORIGIN: "wss://schmegettes-api-staging.fly.dev:8443" });
+    expect(directive(csp, "connect-src")).toContain(" wss://schmegettes-api-staging.fly.dev:8443 ");
+  });
+
   it("allows exactly the configured origins, and the voice downloads, to connect", () => {
     expect(directive(contentSecurityPolicy(env), "connect-src")).toBe(
       "connect-src 'self' https://abc.supabase.co https://schmegettes-api-staging.fly.dev wss://schmegettes-game-staging.fly.dev https://huggingface.co https://*.hf.co",

@@ -50,7 +50,8 @@ commit;
 | `difficulty_scale` | **nothing** (no role but the owner): the cut points between the labels, one row per kind (board, final), written once by the first complete rating run |
 | `host_codes`, `hosts` | **nothing** (no role but the owner): host codes and who can host (with the admin's note). Players reach them only through `private.*` functions; admins only through the `private.admin_*` functions |
 | `private.host_code_rotation` | **nothing** (no role but the owner): one row naming the current code, when it rotates, and the previous code with its grace deadline |
-| `private.admins` | **nothing** (no role but the owner): account user IDs allowed to use the admin functions. Edited only in the SQL editor |
+| `private.admins` | **nothing** (no role but the owner): full admins, and which of them are grantors (`can_grant`). Edited only in the SQL editor; no function writes it |
+| `private.app_admins` | **nothing** (no role but the owner; RLS on, no policies): accounts that can use the host-code functions and nothing else, with who added them. Written only by the grantor functions; a trigger drops the row when the account is put in `private.admins` |
 | `private.merge_tickets` | **nothing** (no role but the owner): one-use tickets for moving a guest into an account, stored hashed. Reached only through the account functions |
 | `private.audit_log` | **nothing** (no role but the owner; RLS on, no policies, privileges revoked from every app role): the append-only audit log. Written only by `private.audit`; read by the admin through `private.admin_audit` (below) |
 | `private.cleanup_runs` | **nothing** (no role but the owner): one row per guest-cleanup run, counts and durations only. Admins read it through `private.admin_cleanup_runs()` |
@@ -92,8 +93,12 @@ Schema `private` holds functions the Data API doesn't expose, so calling them me
 | `private.user_is_host(user)` | `game_engine`; `create_room` and `start_game` | Whether a user can host. `create_room` and `start_game` raise `42501` without it |
 | `private.new_host_code(note)` | owner only; the rotation functions | Creates a code row |
 | `private.advance_host_code(at)` | owner only; every function below | Takes a transaction advisory lock and, if `rotates_at` has passed, makes one new code on the latest 45-minute boundary. The old code gets 5 minutes of grace only when exactly one window elapsed |
-| `private.require_admin()` | owner only; every admin function | Raises `42501 not found` unless the caller is a non-anonymous account in `private.admins` |
-| `private.admin_current_host_code()`, `admin_rotate_host_code(expected)`, `admin_hosts()`, `admin_set_host_note(user, note)`, `admin_remove_host(user)` | `authenticated` (api `/v1/admin/*`, as the caller) | Each calls `require_admin()` first. Rotate replaces the code only if `expected` is still current (so two admins make one new code) and gives the old code no grace. Hosts are newest first, with email for accounts and the last display name for guests. Notes are trimmed, empty means none, at most 200 characters |
+| `private.require_admin()` | owner only; every admin function not named below | Raises `42501 not found` unless the caller is a non-anonymous account in `private.admins`. The default for a new admin function: app admins are refused |
+| `private.require_host_code_admin()` | owner only; `admin_current_host_code`, `admin_rotate_host_code` | The same, for a full admin or an app admin |
+| `private.require_grantor()` | owner only; the app-admin functions | The same, for a full admin with `can_grant` |
+| `private.caller_admin_level()`, `caller_is_admin()` | `authenticated` (api `GET /v1/me`) | About the caller only: `grantor`, `full`, `app` or null; and whether it isn't null |
+| `private.admin_app_admins()`, `admin_lookup_account(email)`, `admin_grant_app_admin(user, email)`, `admin_revoke_app_admin(user)` | `authenticated` (api `/v1/admin/app-admins*`) | Grantors only, checked before the arguments. Outcomes come back as `status` (`no-account`, `already-admin`, `changed`, `added`, `existing`), so no error text carries an email. A grant locks the account and requires it to still have the email that was looked up |
+| `private.admin_current_host_code()`, `admin_rotate_host_code(expected)`, `admin_hosts()`, `admin_set_host_note(user, note)`, `admin_remove_host(user)` | `authenticated` (api `/v1/admin/*`, as the caller) | The first two call `require_host_code_admin()`, the rest `require_admin()`, before anything else. Rotate replaces the code only if `expected` is still current (so two admins make one new code) and gives the old code no grace. Hosts are newest first, with email for accounts and the last display name for guests. Notes are trimmed, empty means none, at most 200 characters |
 | `private.my_stats()` | `authenticated` (api `/v1/me/stats`) | Security definer so one caller's counted games can be aggregated from the shared result rows. Returns only that caller's totals and leaderboard state; guests are refused |
 | `private.leaderboard()` | `authenticated` (api `/v1/leaderboard`) | Security definer because ranking compares every eligible account and checks `auth.users.is_anonymous`. Returns the top 50 plus the caller when below them, with only rank, account name, win rate, wins, games, and `isMe`—never user IDs or emails. Guests and callers without a counted game are refused |
 | `private.is_qa(user)` | internal only | Whether an account is a dedicated QA identity. Ranking and cleanup use it; no app role can call it directly |
@@ -152,6 +157,7 @@ Rows are written for:
 | `staff_access_granted`, `staff_read`, `staff_access_revoked` | the `staff_*` functions |
 | `qa_account_marked` | `admin_mark_qa`, once per marked account (subject: that account; role only in details) |
 | `qa_cleanup` | `admin_qa_cleanup`, once per preview or apply (subject `system`; dry-run flag and room/game counts) |
+| `app_admin_added`, `app_admin_removed` | `admin_grant_app_admin`, `admin_revoke_app_admin`, only when someone was added or removed (subject: that account; no details) |
 | `notice_posted`, `notice_edited`, `notice_resolved`, `notice_synced` | the `admin_*notice*` functions (subject: the notice; display content is kept in notice history, not audit details) |
 
 ## Guest cleanup

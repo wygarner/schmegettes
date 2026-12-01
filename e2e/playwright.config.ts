@@ -12,7 +12,8 @@ export default defineConfig({
   workers: 1,
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
-    trace: "retain-on-failure",
+    // Off in CI: a trace records the host's password and tokens, and CI artifacts are public.
+    trace: process.env.CI ? "off" : "retain-on-failure",
     actionTimeout: 20_000,
     navigationTimeout: 30_000,
     screenshot: "only-on-failure",

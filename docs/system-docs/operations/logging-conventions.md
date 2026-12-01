@@ -10,6 +10,7 @@ Structured JSON logs from every service, written to stdout. `api` and `game` als
 |---|---|---|
 | `game` | `log/slog` with `slog.NewJSONHandler` | Base fields `service`, `env` set in `main.go` |
 | `api` | Go `log/slog`, JSON handler | One line per request |
+| `golib/cmd/staging` | `golib/logging` | Staging's launcher. `service` is `staging`; the program it means is `child` |
 | `worker` | `structlog` with `JSONRenderer` | |
 | `web` | `console.error` only where a failure is caught, then show it in the UI | Never print tokens or answers in the browser console |
 
@@ -78,6 +79,8 @@ Lines that alerts and investigations depend on. Keep the message and fields exac
 |---|---|---|---|---|
 | `error` | `audit write failed` | `action`, `sqlstate`, `request_id` | `golib/db` (`logNotice`), from the `WARNING` `private.audit` raises when it can't write a row. The action itself went through | Counted by the "Server errors" rule ([observability.md](./observability.md#4-alert-rules)); a dedicated immediate rule is the `security-audit-and-staff-access` task's |
 | `warn` | `staff access granted` | `grant_id`, `subject_type`, `subject_id`, `minutes`, `user_id`, `request_id` | `api/internal/staffaccess` | Email to the admin on every line, both environments (**not yet implemented**) |
+| `warn` | `app admin added` | `user_id` (the grantor), `target_user_id`, `request_id` | `api/internal/admin`, only when someone was added | The "App admin added" rule ([observability.md](./observability.md#4-alert-rules)): production within about 5 minutes, staging in the daily email |
+| `info` | `app admin removed` | same | `api/internal/admin`, only when someone was removed | None |
 | `info` | `staff access read`, `staff access revoked` | `grant_id`, `subject_type`, `subject_id`, `user_id`, `request_id` | `api/internal/staffaccess` | — |
 | `error` | `room crashed` | `room_id`, `game_id`, `phase`, `panic`, `stack` | `game/internal/room` (a room's loop panicked; its sockets close with 1011) | "Live game broken", immediate |
 | `error` | `phase stuck` | `room_id`, `game_id`, `phase`, `overdue_ms` | `game/internal/room` watchdog, once per phase entry | "Live game broken", immediate |

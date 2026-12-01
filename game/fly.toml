@@ -1,5 +1,5 @@
-# game on Fly.io. One file for staging and production: .github/workflows/deploy.yml passes
-# --app (schmegettes-game-staging / schmegettes-game-prod) and --env APP_ENV=... Secrets
+# game on Fly.io, production only (staging runs api and game together: staging/fly.toml).
+# scripts/deploy.mjs passes --app (schmegettes-game-prod) and --env APP_ENV=production. Secrets
 # (DATABASE_URL, SUPABASE_URL, SUPABASE_JWKS_URL, ALLOWED_ORIGINS) are set by hand with
 # `fly secrets set`. See docs/system-docs/operations/deployment.md.
 #
@@ -17,6 +17,8 @@ kill_timeout = "30s"
 [env]
   PORT = "3002"
   LOG_LEVEL = "info"
+  # The Go heap's soft limit, under the machine's 256 MB.
+  GOMEMLIMIT = "200MiB"
 
 [deploy]
   strategy = "rolling"
@@ -38,4 +40,4 @@ kill_timeout = "30s"
 
 [[vm]]
   size = "shared-cpu-1x"
-  memory = "512mb"
+  memory = "256mb"

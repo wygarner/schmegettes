@@ -39,6 +39,9 @@ To use the Admin page locally, sign up an account in the web app (email and pass
 
 ```sql
 insert into private.admins (user_id) select id from auth.users where email = 'you@example.com' and not is_anonymous;
+-- and, for App admins in the app (grantors only):
+update private.admins set can_grant = true
+where user_id = (select id from auth.users where email = 'you@example.com' and not is_anonymous);
 ``` Auth settings (`[auth.*]` in `config.toml`) take effect on `supabase stop && mise run db:start`, not on `db:reset`.
 
 ## 4. Environment files

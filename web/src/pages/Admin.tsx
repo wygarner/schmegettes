@@ -1,8 +1,9 @@
 import { Stack } from "@mantine/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { currentAccount } from "../lib/account";
+import { type AdminLevel, currentAccount } from "../lib/account";
 import {
+  ADMIN_ERROR_TEXT,
   environmentName,
   formatCode,
   type HostCodeState,
@@ -11,7 +12,18 @@ import {
   msUntilRotation,
   rotateHostCode,
 } from "../lib/admin";
-import { Callout, EmptyState, MenuButton, MenuScreen, MenuSheet, numbers, SectionLabel, Spinner } from "../ui/menu";
+import {
+  Callout,
+  EmptyState,
+  GroupList,
+  MenuButton,
+  MenuScreen,
+  MenuSheet,
+  numbers,
+  Row,
+  SectionLabel,
+  Spinner,
+} from "../ui/menu";
 import { Toast } from "../ui/Toast";
 import { AMBER, QUIET, RED, SOFT, SURFACE } from "../ui/tokens";
 
@@ -20,13 +32,8 @@ type Load =
   | { kind: "ready"; state: HostCodeState }
   | { kind: "error"; reason: "rate-limited" | "unreachable" };
 
-const ERROR_TEXT = {
-  "rate-limited": "Too many tries. Wait a minute and try again.",
-  unreachable: "Check your connection, then try again.",
-} as const;
-
 /**
- * /admin: the current host code and Rotate now, for accounts on the admin list only (private
+ * /admin: the current host code and Rotate now, for admins of any level only (private
  * access feature brief, "Admin screen in the app"). Anyone else is sent Home before any admin
  * call. The code stays masked until Show, because this phone may be the host device mirrored
  * to the TV; it masks again when the screen is left or the phone is locked.
@@ -34,6 +41,7 @@ const ERROR_TEXT = {
 export function Admin() {
   const navigate = useNavigate();
   const [load, setLoad] = useState<Load>({ kind: "loading" });
+  const [level, setLevel] = useState<AdminLevel>("full");
   const [shown, setShown] = useState(false);
   const [asking, setAsking] = useState(false);
   const [rotating, setRotating] = useState(false);
@@ -56,7 +64,10 @@ export function Admin() {
     started.current = true;
     void currentAccount().then((a) => {
       if (a?.kind !== "signed-in" || !a.isAdmin) navigate("/", { replace: true });
-      else void fetchCode();
+      else {
+        setLevel(a.adminLevel ?? "full");
+        void fetchCode();
+      }
     });
   }, [navigate, fetchCode]);
 
@@ -97,7 +108,7 @@ export function Admin() {
       setShown(false);
       setLoad({ kind: "ready", state: result.data });
     } else if (result.reason === "gone") navigate("/", { replace: true });
-    else setToast(ERROR_TEXT[result.reason]);
+    else setToast(ADMIN_ERROR_TEXT[result.reason]);
   }
 
   let body: React.ReactNode;
@@ -119,7 +130,7 @@ export function Admin() {
           </MenuButton>
         }
       >
-        {ERROR_TEXT[load.reason]}
+        {ADMIN_ERROR_TEXT[load.reason]}
       </EmptyState>
     );
   } else {
@@ -155,7 +166,12 @@ export function Admin() {
         <MenuButton full kind="danger" onClick={() => setAsking(true)}>
           Rotate now
         </MenuButton>
-        <Callout tone="info">Hosts and notes are on the devtools admin page.</Callout>
+        {level === "grantor" && (
+          <GroupList inset={false}>
+            <Row icon="user" title="App admins" sub="Who can see the host code" to="/admin/people" />
+          </GroupList>
+        )}
+        {level !== "app" && <Callout tone="info">Hosts and notes are on the devtools admin page.</Callout>}
         <MenuSheet
           opened={asking}
           onClose={() => setAsking(false)}

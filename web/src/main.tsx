@@ -18,6 +18,7 @@ import { initFaro } from "./lib/faro";
 import { enforceFullscreen } from "./lib/fullscreen";
 import { Account } from "./pages/Account";
 import { Admin } from "./pages/Admin";
+import { AppAdmins } from "./pages/AppAdmins";
 import { GameScoreboard } from "./pages/GameScoreboard";
 import { Home } from "./pages/Home";
 import { HostLobby } from "./pages/HostLobby";
@@ -119,6 +120,7 @@ createRoot(root).render(
           <Route path="/stats/leaderboard" element={<Stats />} />
           <Route path="/account" element={<Account />} />
           <Route path="/admin" element={<Admin />} />
+          <Route path="/admin/people" element={<AppAdmins />} />
         </Routes>
         <MergeRetry />
       </BrowserRouter>

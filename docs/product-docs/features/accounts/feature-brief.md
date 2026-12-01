@@ -30,7 +30,7 @@ An account keeps all of it, on any device, and is what [stats and the leaderboar
 - **Sign in:** email and password. A wrong email or password gets one message for both: "That email and password don't match."
 - **Creating an account with an email that already has one** says "That email already has an account. Sign in instead." This tells a stranger the address is registered; for a private game that's acceptable.
 - Email addresses ignore case (`Sam@x.com` and `sam@x.com` are the same account). A typo in the email is not caught: the misspelled address simply becomes the username. The Account page shows it so the player can see what they typed.
-- We never show a player's email to anyone else, never use it to contact them, and never put it in logs.
+- We never show a player's email to other players. An admin sees hosts' emails on the admin page, and a grantor sees the emails of the app admins they manage ([private access](../private-access/feature-brief.md#granting-admin-access-in-the-app)). We never use it to contact them, and never put it in logs.
 
 ### Forgotten passwords
 

@@ -142,10 +142,10 @@ func profile(c auth.Claims, p Profile) contracts.Profile {
 		UserId: id, DisplayName: p.DisplayName, AccountName: p.AccountName, IsAnonymous: c.IsAnonymous,
 		ShowOnLeaderboard: p.ShowOnLeaderboard,
 	}
-	// Only an admin gets the field at all; everyone else's profile looks as it always has.
-	if p.IsAdmin {
-		admin := true
-		out.IsAdmin = &admin
+	// Only an admin gets these fields at all; everyone else's profile looks as it always has.
+	if p.AdminLevel != "" {
+		admin, level := true, contracts.ProfileAdminLevel(p.AdminLevel)
+		out.IsAdmin, out.AdminLevel = &admin, &level
 	}
 	return out
 }

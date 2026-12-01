@@ -495,6 +495,92 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/RateLimited" }
+  /v1/admin/app-admins:
+    get:
+      summary: Everyone with the app's Admin screen only, newest first (grantors only)
+      responses:
+        "200":
+          description: App admins
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  appAdmins: { type: array, items: { $ref: "#/components/schemas/AppAdmin" } }
+                required: [appAdmins]
+                additionalProperties: false
+        "404": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+    post:
+      summary: Make the looked-up account an app admin (grantors only)
+      description: Repeating it is safe. Granted only while the account still has that email.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                userId: { type: string, format: uuid }
+                email: { type: string, maxLength: 254 }
+              required: [userId, email]
+              additionalProperties: false
+      responses:
+        "200":
+          description: The app admin, added now or before
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppAdmin" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409":
+          description: The account is gone or has another email (`account-changed`), or is a full admin (`already-admin`)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /v1/admin/app-admins/lookup:
+    post:
+      summary: The account with exactly this email, to check before granting (grantors only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email: { type: string, maxLength: 254 }
+              required: [email]
+              additionalProperties: false
+      responses:
+        "200":
+          description: The account
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppAdminCandidate" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409":
+          description: The account is already an admin of some kind (`already-admin`)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "422":
+          description: No account has that email (`no-account`)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /v1/admin/app-admins/{userId}:
+    parameters:
+      - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      summary: Take the app's Admin screen away (grantors only)
+      responses:
+        "204": { description: Removed, or already absent }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
   /v1/admin/cleanup-runs:
     get:
       summary: The last 30 guest-cleanup runs, newest first (admins only)
@@ -834,7 +920,11 @@ components:
           description: Whether this account appears after it has ten counted games; true for guests and new profiles
         isAdmin:
           type: boolean
-          description: Present, and true, only for an account on the admin list (the web app's Admin row). Absent for everyone else
+          description: Present, and true, only for an admin of any level (the web app's Admin row). Absent for everyone else
+        adminLevel:
+          type: string
+          enum: [app, full, grantor]
+          description: Present only for an admin. app can use the host code only; grantor is a full admin who can also add and remove app admins
       required: [userId, displayName, isAnonymous, accountName, showOnLeaderboard]
     AnswerRecord:
       type: object
@@ -1145,6 +1235,32 @@ components:
         note: { type: [string, "null"], maxLength: 200 }
       required: [userId, kind, email, lastPlayedAs, hostSince, note]
       additionalProperties: false
+    AppAdmin:
+      type: object
+      description: An account that can read and rotate the host code in the app, and nothing else
+      properties:
+        userId: { type: string, format: uuid }
+        name: { type: [string, "null"], description: The account's name; null when it has none }
+        email: { type: string }
+        addedAt: { type: string, format: date-time }
+        addedBy:
+          type: [object, "null"]
+          description: Who added them; null when that account was deleted
+          properties:
+            name: { type: [string, "null"] }
+          required: [name]
+          additionalProperties: false
+      required: [userId, name, email, addedAt, addedBy]
+      additionalProperties: false
+    AppAdminCandidate:
+      type: object
+      properties:
+        userId: { type: string, format: uuid }
+        name: { type: [string, "null"], description: The account's name; null when it has none }
+        email: { type: string }
+        createdAt: { type: string, format: date-time, description: When the account was created }
+      required: [userId, name, email, createdAt]
+      additionalProperties: false
     CleanupRun:
       type: object
       properties:
@@ -1216,7 +1332,7 @@ components:
         kind: { type: string, const: user }
         userId: { type: string, format: uuid }
         isAnonymous: { type: boolean }
-        isAdmin: { type: boolean }
+        isAdmin: { type: boolean, description: Full admin; an app admin is false }
         createdAt: { type: [string, "null"], format: date-time, description: When the auth user was created }
         profile:
           type: [object, "null"]

@@ -63,8 +63,8 @@ jobs:
             echo "shared=$(has "$CORE")"
             echo "web=$(has "$CORE|^web/|^e2e/|^package\.json$|^bun\.lock$|^biome\.json$")"
             echo "devtools=$(has "$CORE|^devtools/|^package\.json$|^bun\.lock$")"
-            echo "game=$(has "$CORE|^game/|^golib/")"
-            echo "api=$(has "$CORE|^api/|^golib/|^supabase/")"
+            echo "game=$(has "$CORE|^game/|^golib/|^staging/")"
+            echo "api=$(has "$CORE|^api/|^golib/|^staging/|^supabase/")"
             echo "worker=$(has "$CORE|^worker/|^supabase/")"
             echo "database=$(has "$CORE|^supabase/")"
             echo "scripts=$(has '^scripts/|^\.github/')"
@@ -315,6 +315,7 @@ jobs:
         run: |
           docker build -f api/Dockerfile --build-arg GIT_SHA=${{ github.sha }} -t boot-api .
           docker build -f game/Dockerfile --build-arg GIT_SHA=${{ github.sha }} -t boot-game .
+          docker build -f staging/Dockerfile --build-arg GIT_SHA=${{ github.sha }} -t boot-staging .
       - name: Start them and wait for /healthz
         run: |
           # app_service's password is the local-only one from supabase/seed.sql.
@@ -325,21 +326,25 @@ jobs:
             -e SUPABASE_JWKS_URL=http://127.0.0.1:54321/auth/v1/.well-known/jwks.json
             -e ALLOWED_ORIGINS=http://localhost:4173
           )
-          docker run -d --name api --network host "${common[@]}" -e PORT=3001 -e GAME_SOCKET_BASE_URL=ws://localhost:3002 boot-api
-          docker run -d --name game --network host "${common[@]}" -e PORT=3002 boot-game
-          for svc in api:3001 game:3002; do
-            name="${svc%%:*}"; port="${svc##*:}"; ok=""
+          healthy() { # container, port
             for _ in $(seq 30); do
-              if curl -fsS "http://127.0.0.1:$port/healthz" > /dev/null 2>&1; then ok=1; break; fi
+              if curl -fsS "http://127.0.0.1:$2/healthz" > /dev/null 2>&1; then echo "$1 answers /healthz on $2"; return 0; fi
               sleep 1
             done
-            if [ -z "$ok" ]; then
-              echo "::error::$name did not answer /healthz within 30 s. Its last 50 log lines:"
-              docker logs --tail 50 "$name"
-              exit 1
-            fi
-            echo "$name answers /healthz"
-          done
+            echo "::error::$1 did not answer /healthz on $2 within 30 s. Its last 50 log lines:"
+            docker logs --tail 50 "$1"
+            return 1
+          }
+          # Staging runs both in one image; check it first, then free the ports.
+          docker run -d --name staging --network host "${common[@]}" -e GAME_SOCKET_BASE_URL=ws://localhost:3002 boot-staging
+          healthy staging 3001
+          healthy staging 3002
+          docker stop -t 30 staging > /dev/null
+          [ "$(docker inspect -f '{{.State.ExitCode}}' staging)" = 0 ] || { echo "::error::staging did not stop cleanly"; docker logs --tail 50 staging; exit 1; }
+          docker run -d --name api --network host "${common[@]}" -e PORT=3001 -e GAME_SOCKET_BASE_URL=ws://localhost:3002 boot-api
+          docker run -d --name game --network host "${common[@]}" -e PORT=3002 boot-game
+          healthy api 3001
+          healthy game 3002
       - run: bun install --frozen-lockfile
       - name: Build web for production
         env:

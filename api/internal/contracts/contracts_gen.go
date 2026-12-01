@@ -217,6 +217,27 @@ func (e NoticePhase) Valid() bool {
 	}
 }
 
+// Defines values for ProfileAdminLevel.
+const (
+	App     ProfileAdminLevel = "app"
+	Full    ProfileAdminLevel = "full"
+	Grantor ProfileAdminLevel = "grantor"
+)
+
+// Valid indicates whether the value is a known member of the ProfileAdminLevel enum.
+func (e ProfileAdminLevel) Valid() bool {
+	switch e {
+	case App:
+		return true
+	case Full:
+		return true
+	case Grantor:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for QaAccountRole.
 const (
 	QaAccountRoleContestant QaAccountRole = "contestant"
@@ -444,6 +465,32 @@ type AdminNoticeStatusPageSync string
 type AnswerRecord struct {
 	Right *int `json:"right"`
 	Wrong *int `json:"wrong"`
+}
+
+// AppAdmin An account that can read and rotate the host code in the app, and nothing else
+type AppAdmin struct {
+	AddedAt time.Time `json:"addedAt"`
+
+	// AddedBy Who added them; null when that account was deleted
+	AddedBy *struct {
+		Name *string `json:"name"`
+	} `json:"addedBy"`
+	Email string `json:"email"`
+
+	// Name The account's name; null when it has none
+	Name   *string            `json:"name"`
+	UserId openapi_types.UUID `json:"userId"`
+}
+
+// AppAdminCandidate defines model for AppAdminCandidate.
+type AppAdminCandidate struct {
+	// CreatedAt When the account was created
+	CreatedAt time.Time `json:"createdAt"`
+	Email     string    `json:"email"`
+
+	// Name The account's name; null when it has none
+	Name   *string            `json:"name"`
+	UserId openapi_types.UUID `json:"userId"`
 }
 
 // AuditEntry defines model for AuditEntry.
@@ -695,9 +742,12 @@ type Problem struct {
 type Profile struct {
 	// AccountName The signed-in player's name (leaderboard, name prefill); null for guests and new accounts
 	AccountName *string `json:"accountName"`
-	DisplayName string  `json:"displayName"`
 
-	// IsAdmin Present, and true, only for an account on the admin list (the web app's Admin row). Absent for everyone else
+	// AdminLevel Present only for an admin. app can use the host code only; grantor is a full admin who can also add and remove app admins
+	AdminLevel  *ProfileAdminLevel `json:"adminLevel,omitempty"`
+	DisplayName string             `json:"displayName"`
+
+	// IsAdmin Present, and true, only for an admin of any level (the web app's Admin row). Absent for everyone else
 	IsAdmin     *bool `json:"isAdmin,omitempty"`
 	IsAnonymous bool  `json:"isAnonymous"`
 
@@ -705,6 +755,9 @@ type Profile struct {
 	ShowOnLeaderboard bool               `json:"showOnLeaderboard"`
 	UserId            openapi_types.UUID `json:"userId"`
 }
+
+// ProfileAdminLevel Present only for an admin. app can use the host code only; grantor is a full admin who can also add and remove app admins
+type ProfileAdminLevel string
 
 // QaAccount defines model for QaAccount.
 type QaAccount struct {
@@ -888,6 +941,8 @@ type StaffUser struct {
 		Note  *string   `json:"note"`
 		Since time.Time `json:"since"`
 	} `json:"host"`
+
+	// IsAdmin Full admin; an app admin is false
 	IsAdmin     bool   `json:"isAdmin"`
 	IsAnonymous bool   `json:"isAnonymous"`
 	Kind        string `json:"kind"`
@@ -919,6 +974,17 @@ type Version struct {
 
 // RateLimited defines model for RateLimited.
 type RateLimited = Problem
+
+// PostV1AdminAppAdminsJSONBody defines body for PostV1AdminAppAdmins for application/json ContentType.
+type PostV1AdminAppAdminsJSONBody struct {
+	Email  string             `json:"email"`
+	UserId openapi_types.UUID `json:"userId"`
+}
+
+// PostV1AdminAppAdminsLookupJSONBody defines body for PostV1AdminAppAdminsLookup for application/json ContentType.
+type PostV1AdminAppAdminsLookupJSONBody struct {
+	Email string `json:"email"`
+}
 
 // GetV1AdminAuditParams defines parameters for GetV1AdminAudit.
 type GetV1AdminAuditParams struct {
@@ -1047,6 +1113,12 @@ type PatchV1RoomsRoomIdJSONBodyDifficulty string
 
 // PatchV1RoomsRoomIdJSONBodyTimers defines model for PatchV1RoomsRoomIdJSONBody.Timers.
 type PatchV1RoomsRoomIdJSONBodyTimers string
+
+// PostV1AdminAppAdminsJSONRequestBody defines body for PostV1AdminAppAdmins for application/json ContentType.
+type PostV1AdminAppAdminsJSONRequestBody PostV1AdminAppAdminsJSONBody
+
+// PostV1AdminAppAdminsLookupJSONRequestBody defines body for PostV1AdminAppAdminsLookup for application/json ContentType.
+type PostV1AdminAppAdminsLookupJSONRequestBody PostV1AdminAppAdminsLookupJSONBody
 
 // PostV1AdminHostCodeRotateJSONRequestBody defines body for PostV1AdminHostCodeRotate for application/json ContentType.
 type PostV1AdminHostCodeRotateJSONRequestBody PostV1AdminHostCodeRotateJSONBody
@@ -1320,6 +1392,18 @@ type ServerInterface interface {
 	// GetHealthz Liveness and dependency check
 	// (GET /healthz)
 	GetHealthz(w http.ResponseWriter, r *http.Request)
+	// GetV1AdminAppAdmins Everyone with the app's Admin screen only, newest first (grantors only)
+	// (GET /v1/admin/app-admins)
+	GetV1AdminAppAdmins(w http.ResponseWriter, r *http.Request)
+	// PostV1AdminAppAdmins Make the looked-up account an app admin (grantors only)
+	// (POST /v1/admin/app-admins)
+	PostV1AdminAppAdmins(w http.ResponseWriter, r *http.Request)
+	// PostV1AdminAppAdminsLookup The account with exactly this email, to check before granting (grantors only)
+	// (POST /v1/admin/app-admins/lookup)
+	PostV1AdminAppAdminsLookup(w http.ResponseWriter, r *http.Request)
+	// DeleteV1AdminAppAdminsUserId Take the app's Admin screen away (grantors only)
+	// (DELETE /v1/admin/app-admins/{userId})
+	DeleteV1AdminAppAdminsUserId(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
 	// GetV1AdminAudit Audit entries newest first, at most 500 (admins only)
 	// (GET /v1/admin/audit)
 	GetV1AdminAudit(w http.ResponseWriter, r *http.Request, params GetV1AdminAuditParams)
@@ -1447,6 +1531,74 @@ func (siw *ServerInterfaceWrapper) GetHealthz(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealthz(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetV1AdminAppAdmins operation middleware
+func (siw *ServerInterfaceWrapper) GetV1AdminAppAdmins(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetV1AdminAppAdmins(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostV1AdminAppAdmins operation middleware
+func (siw *ServerInterfaceWrapper) PostV1AdminAppAdmins(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostV1AdminAppAdmins(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostV1AdminAppAdminsLookup operation middleware
+func (siw *ServerInterfaceWrapper) PostV1AdminAppAdminsLookup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostV1AdminAppAdminsLookup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteV1AdminAppAdminsUserId operation middleware
+func (siw *ServerInterfaceWrapper) DeleteV1AdminAppAdminsUserId(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteV1AdminAppAdminsUserId(w, r, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2360,6 +2512,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/hosts", wrapper.GetV1AdminHosts)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/admin/hosts/{userId}", wrapper.DeleteV1AdminHostsUserId)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/admin/hosts/{userId}", wrapper.PatchV1AdminHostsUserId)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/app-admins", wrapper.GetV1AdminAppAdmins)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/app-admins", wrapper.PostV1AdminAppAdmins)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/app-admins/lookup", wrapper.PostV1AdminAppAdminsLookup)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/admin/app-admins/{userId}", wrapper.DeleteV1AdminAppAdminsUserId)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/admin/cleanup-runs", wrapper.GetV1AdminCleanupRuns)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/qa-accounts", wrapper.PostV1AdminQaAccounts)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/admin/qa-cleanup", wrapper.PostV1AdminQaCleanup)

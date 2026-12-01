@@ -209,6 +209,12 @@ func (h Handler) handleError(w http.ResponseWriter, r *http.Request, message str
 		server.NotFound(w, r)
 	case errors.Is(err, ErrInvalid):
 		server.Problem(w, http.StatusBadRequest, "invalid-request", "Invalid request")
+	case errors.Is(err, ErrNoAccount):
+		server.Problem(w, http.StatusUnprocessableEntity, "no-account", "No account with that email")
+	case errors.Is(err, ErrAlreadyAdmin):
+		server.Problem(w, http.StatusConflict, "already-admin", "That account is already an admin")
+	case errors.Is(err, ErrAccountChanged):
+		server.Problem(w, http.StatusConflict, "account-changed", "That account has changed")
 	default:
 		slog.ErrorContext(r.Context(), message, "err", err, "request_id", server.RequestID(r.Context()),
 			"user_id", server.Claims(r.Context()).UserID)

@@ -112,6 +112,14 @@ run = "uv run pytest"
 description = "Deploy staging or production from this checkout, or check one (operator only; deployment.md). Run `mise run deploy -- --help`"
 run = "node scripts/deploy.mjs"
 
+[tasks."staging:start"]
+description = "Start staging's machine and wait until it's healthy (operator; needs FLY_APP_API and FLY_API_TOKEN_API; deployment.md)"
+run = "node scripts/staging.mjs start"
+
+[tasks."staging:stop"]
+description = "Stop staging's machine (operator; needs FLY_APP_API and FLY_API_TOKEN_API; deployment.md)"
+run = "node scripts/staging.mjs stop"
+
 [tasks."test:e2e"]
 description = "End-to-end suite against E2E_BASE_URL (default http://localhost:5173). Needs E2E_HOST_EMAIL and E2E_HOST_PASSWORD; locally also E2E_HOST_CODE (DEVSTEST). See testing-strategy.md"
 run = "bun run --cwd e2e test"

@@ -1,6 +1,7 @@
 // Run with: node --test scripts/workflow-policy.test.mjs
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: fixtures contain literal GitHub Actions ${{ }} expressions
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -126,4 +127,14 @@ test("hosted-runner: a self-hosted runner fails", () => {
 test("a violation names the file, job and rule", () => {
   const [violation] = checkWorkflow("x.yml", clean.replace("runs-on: ubuntu-latest", "runs-on: self-hosted"));
   assert.equal(formatViolation(violation), "x.yml (job test): [hosted-runner] uses a self-hosted runner");
+});
+
+test("the end-to-end suite uploads screenshots only, and records no trace in CI", () => {
+  const root = fileURLToPath(new URL("..", import.meta.url));
+  const workflow = readFileSync(join(root, ".github/workflows/e2e.yml"), "utf8");
+  const uploads = [...workflow.matchAll(/^ +path: (.*)$/gm)].map((m) => m[1]);
+  assert.deepEqual(uploads, ["e2e/test-results/**/*.png"]);
+  const config = readFileSync(join(root, "e2e/playwright.config.ts"), "utf8");
+  const traces = [...config.matchAll(/^ +trace: (.*)$/gm)].map((m) => m[1]);
+  assert.deepEqual(traces, ['process.env.CI ? "off" : "retain-on-failure",']);
 });

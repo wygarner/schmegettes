@@ -18,10 +18,34 @@ The `env` label is in every alert email's subject (`env=production` or `env=stag
 ## The first five checks
 
 1. **The "tonight" dashboard** (Grafana → Schmegettes → "is tonight's game OK?"), with the alert's environment selected. What changed, and when?
-2. **`/healthz`** on api and game for that environment (the URLs are in `HEALTH_TARGETS`). `ok` means the service and its database connection are up; `degraded` means the database is unreachable.
-3. **Fly:** `fly status -a <app>` and `fly logs -a <app>` for api and game. Look for restarts, failed health checks, out-of-memory kills, and `ERROR` lines. For a "Live game broken" alert, search the logs for "room crashed" or "phase stuck" to get the `room_id` and `game_id`, then search Grafana's logs for that `room_id` and open the trace from any line's `trace_id`.
+2. **`/healthz`** on api and game for that environment (production's URLs are in `HEALTH_TARGETS`; staging has no uptime check, and its URLs are in [deployment.md](./deployment.md#staging-runs-on-one-machine)). `ok` means the service and its database connection are up; `degraded` means the database is unreachable.
+3. **Fly:** `fly status -a <app>` and `fly logs -a <app>` for api and game (staging: both are in `schmegettes-api-staging`, which is stopped when idle). Look for restarts, failed health checks, out-of-memory kills, and `ERROR` lines. For a "Live game broken" alert, search the logs for "room crashed" or "phase stuck" to get the `room_id` and `game_id`, then search Grafana's logs for that `room_id` and open the trace from any line's `trace_id`.
 4. **The last deploy annotation** on the dashboard. If the problem started at a deploy, roll back (below) before debugging.
 5. **Supabase status** (status.supabase.com) and the project's dashboard for that environment: database health, connection count, Auth errors.
+
+## An app admin nobody recognizes
+
+An "App admin added" alert you weren't expecting means a grantor's account or phone may be in someone else's hands. A grantor is also a full admin, who can see hosts' emails, post notices and open a player's data, so unmarking them isn't enough. In that environment's SQL editor:
+
+1. Find the grants. `actor` is the grantor, `subject_id` the account they added:
+   ```sql
+   select at, actor, subject_id from private.audit_log where action = 'app_admin_added' order by at desc limit 20;
+   ```
+2. Take the grantor off the admin list. This stops every admin request at once, even with a token they already hold:
+   ```sql
+   delete from private.admins where user_id = '<actor>';
+   ```
+3. Reset their password ([operator-scripts.md](./operator-scripts.md#resetting-a-password)), then sign out every device, in that order. Deleting the sessions also ends their refresh tokens; an access token already issued still works as an ordinary player for up to an hour:
+   ```sql
+   delete from auth.sessions where user_id = '<actor>';
+   ```
+4. Remove the app admins they added:
+   ```sql
+   delete from private.app_admins where granted_by = '<actor>';
+   ```
+5. As another full admin, **Rotate now**, and on the devtools Admin page remove any host you don't recognize. If there is no other full admin, sign up a new account and add it first ([deployment.md](./deployment.md#host-access-after-a-release)).
+6. See what else the account did: `select * from private.audit_log where actor = '<actor>' order by at desc;`. Look for staff access, notices, removed hosts and deleted accounts.
+7. Put the person back on the admin list, and mark them a grantor again, only once they control the account.
 
 ## Rolling back
 

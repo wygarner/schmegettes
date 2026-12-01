@@ -18,8 +18,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Staging stops when idle and no request starts it. Its Fly token stays in this job, which
+  # installs no npm packages.
+  start:
+    name: Start staging
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78 # v5.3.0
+        with:
+          install_args: node flyctl
+      - name: Start the machine and wait until it's healthy
+        env:
+          FLY_APP_API: ${{ vars.FLY_APP_API }}
+          FLY_API_TOKEN_API: ${{ secrets.FLY_API_TOKEN_API }}
+        run: node scripts/staging.mjs start
+
   e2e:
     name: Critical path (staging)
+    needs: start
     runs-on: ubuntu-latest
     environment: staging
     timeout-minutes: 20
@@ -41,18 +62,27 @@ jobs:
             echo "::error::E2E_HOST_EMAIL / E2E_HOST_PASSWORD not set on staging. Set-up: docs/system-docs/engineering/testing-strategy.md, End-to-end."
             exit 1
           fi
+      # Staging can stop again while the suite installs; the run then needs starting again.
+      - name: Check staging is still running
+        env:
+          STAGING_APP: ${{ vars.FLY_APP_API }}
+        run: |
+          for url in "https://$STAGING_APP.fly.dev/healthz" "https://$STAGING_APP.fly.dev:8443/healthz"; do
+            curl -fsS --max-time 10 "$url" > /dev/null || { echo "::error::$url does not answer. Staging may have stopped when idle: run this workflow again."; exit 1; }
+          done
       - name: Play a game on staging
         env:
           E2E_BASE_URL: https://staging.schmegettes.app
           E2E_HOST_EMAIL: ${{ vars.E2E_HOST_EMAIL }}
           E2E_HOST_PASSWORD: ${{ secrets.E2E_HOST_PASSWORD }}
         run: bun run --cwd e2e test
-      - name: Upload the report and traces
+      # Screenshots only: anyone can download a public repository's artifacts, and Playwright's
+      # report, traces and page snapshots hold the host's password and tokens.
+      - name: Upload the screenshots
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-report
-          path: |
-            e2e/playwright-report/
-            e2e/test-results/
+          path: e2e/test-results/**/*.png
+          if-no-files-found: ignore
           retention-days: 14

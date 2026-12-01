@@ -6,18 +6,17 @@ task-title: "Fly costs nothing: hosting fits the free allowance"
 
 **Problem:** The repo's configuration can cost more than Fly's free allowance. `game` is 512 MB and `api` 256 MB, both always on, in staging and production. At list prices (2026-12-01, `iad`, 30 days) that is $3.69 + $2.19 in each environment, $11.76 in all, plus data sent. Fly's current Free plan, for personal organizations, covers $5 of usage and up to 3 machines; some older accounts have three 256 MB machines instead.
 
-Two things can add to it:
-- `scripts/deploy.mjs` passes `--ha=false` for `game` only. Without it, Fly may have made a second `api` machine in each environment ($2.19 each).
-- Uptime checks call staging's `/healthz` every 60 s, so staging would not stay stopped even if allowed to stop.
+The first month's usage (read 2026-12-01) fits four machines running about half the month, with no spare `api` machines. Machines and their extra memory are nearly all of it; data sent is about a cent. A full month at this rate is over $5.
+
+Uptime checks call staging's `/healthz` every 60 s, so staging would not stay stopped even if allowed to stop.
 
 **Outcomes:** the next full month's Fly charge is $0. Production stays always on, and players see no change.
 
-**First, before changing anything:** a human reads the invoice's line items, the plan and its allowances, and `flyctl machine list` for all four apps. If the charge has another cause, this brief is revised.
+**First, before changing anything:** a human confirms the plan, its allowances and machine limit, and runs `flyctl machine list` for all four apps.
 
 **Change (expected; confirmed by that reading):**
-1. One `api` machine in each environment. Extra ones are removed by a human, and deploys don't bring them back.
-2. Production `game` goes to 256 MB, if memory allows (below).
-3. Staging stops when idle and starts on a request. Its uptime checks and "no data" alerts stop, so nothing wakes or pages for it; production's are unchanged.
+1. `game` goes to 256 MB in both environments, if memory allows (below).
+2. Staging stops when idle and starts on a request. Its uptime checks and "no data" alerts stop, so nothing wakes or pages for it; production's are unchanged.
 
 | Situation | Behavior |
 |---|---|
@@ -33,7 +32,7 @@ Two things can add to it:
 
 | Option | For | Against |
 |---|---|---|
-| **Smaller production `game`, staging stops when idle (recommended)** | Production list price $4.38; both environments kept | Little room left in $5 for staging hours and data; stopped machines may still count toward 3 |
+| **Smaller production `game`, staging stops when idle (recommended)** | Production list price $4.38; both environments kept | About $0.62 of $5 left: roughly 100 hours a month of staging (both services, 256 MB), less data; stopped machines may still count toward 3 |
 | Staging deleted between releases | Fewest machines | Each merge's staging deploy, E2E and migration rehearsal need it back |
 | Production stops when idle | Cheapest | First player waits; rooms' timers stop. Not acceptable |
 

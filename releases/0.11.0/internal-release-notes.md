@@ -34,8 +34,9 @@ Additive: four `/v1/admin/app-admins` routes and `Profile.adminLevel`.
 - Carried from 0.10.0, not rechecked: a very late option save; two quick option changes then Home; ⚙ in a resume lobby; Faro refusing sends from staging.
 
 ## After deploy
-- **Deployed-commit check** passes for api, game and web.
-- **Production game machine** shows 256 MB, one machine: `flyctl machine list --app schmegettes-game-prod`.
-- **Production health** (release-strategy.md step 6), watching for game restarts or out-of-memory events. Then the production smoke, within the production rules.
+- **Deployed on 2026-12-01** by `deploy-prod.yml` run 46724889786 at `03f9846` (the merge of #395), after Wyatt approved the `production` environment. Migration `20261130220000_app_admins.sql` applied; api, game and web deployed; the deployed-commit check passed for all three; deploy annotation written to Grafana.
+- **Production health confirmed by Wyatt** on 2026-12-01, with a production smoke test reported as passed. No further evidence of either was recorded.
+- **Production game machine size:** 256 MB and one machine, not recorded as checked. `flyctl machine list --app schmegettes-game-prod`.
+- **Keep watching** for game restarts or out-of-memory events.
 - **Fly Free plan:** only after this, with three machines at most and no old remote builder.
 - **What's new:** nothing for players, so a post is Wyatt's call.

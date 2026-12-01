@@ -17,6 +17,8 @@ kill_timeout = "30s"
 [env]
   PORT = "3002"
   LOG_LEVEL = "info"
+  # The Go heap's soft limit, under the machine's 256 MB.
+  GOMEMLIMIT = "200MiB"
 
 [deploy]
   strategy = "rolling"
@@ -38,4 +40,4 @@ kill_timeout = "30s"
 
 [[vm]]
   size = "shared-cpu-1x"
-  memory = "512mb"
+  memory = "256mb"

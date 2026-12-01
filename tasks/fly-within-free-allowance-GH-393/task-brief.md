@@ -95,3 +95,7 @@ Launcher, at `info`: child started, SIGTERM received; at `error`: child exited (
 ## Out of scope
 
 Moving off Fly; changes to `api` or `game`; Supabase, Vercel and Grafana plans.
+
+## Branch
+
+`technical-improvement/GH-393-fly-within-free-allowance`, from and into `develop`

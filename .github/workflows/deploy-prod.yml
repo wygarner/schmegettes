@@ -1,11 +1,15 @@
 name: Deploy Production
 
-# A merge to production deploys it: migrate, deploy api/game (Fly.io) and web (Vercel), verify.
+# A merge to production deploys it, except a release's sign-off: migrate, deploy api/game (Fly.io) and web (Vercel), verify.
 # The jobs live in deploy.yml; docs/system-docs/operations/deployment.md has the contract.
 on:
   push:
     branches:
       - production
+    # A release's sign-off changes only releases/, so it deploys nothing. A push is skipped only
+    # when every changed file matches.
+    paths-ignore:
+      - "releases/**"
   # Manual re-run for a push that started no run (a "[skip ci]" marker copied into a merge
   # commit makes GitHub start no push workflow). Start it on the production branch.
   workflow_dispatch:

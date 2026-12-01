@@ -677,7 +677,7 @@ test("deploy and CI triggers are unchanged", () => {
   );
   assert.match(
     onBlock(workflow("deploy-prod.yml")),
-    /^ {2}push:\n {4}branches:\n {6}- production\n[\s\S]*^ {2}workflow_dispatch:\n/m,
+    /^ {2}push:\n {4}branches:\n {6}- production\n(?: {4}#.*\n)* {4}paths-ignore:\n {6}- "releases\/\*\*"\n {2}(?:#.*\n {2})*workflow_dispatch:\n/m,
   );
   const ci = onBlock(workflow("ci.yml"));
   assert.match(ci, /^ {2}pull_request:/m);

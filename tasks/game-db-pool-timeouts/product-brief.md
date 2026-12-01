@@ -39,4 +39,4 @@ task-title: "A slow database doesn't freeze live games"
 - Each row of the table has a targeted test.
 - `realtime-game-server.md` describes what the code does.
 
-**Out of scope:** making Start faster (`faster-game-start`); Redis; changing the Supabase plan.
+**Out of scope:** making Start faster (`faster-game-start`); Redis; a paid Supabase plan or any other paid service (free tiers only, decided 2026-12-01).

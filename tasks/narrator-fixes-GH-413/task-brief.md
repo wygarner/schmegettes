@@ -136,7 +136,18 @@ The WASM phonemizer gets one smoke test that phonemizes "hello", skipped when th
 
 ### 7. Docs
 
-See "Docs to update". The process exception for list-only PRs is **not** written until Wyatt decides it (open decision on the PR). Until then, list PRs follow the normal flow with a one-line product brief.
+See "Docs to update".
+
+**List-only PRs skip the task flow** (decided by Wyatt Garner, 2026-12-02).
+- **Which PRs:** a PR that changes only `web/src/lib/pronunciations.json` needs no product brief, task spec or issue.
+- **What it must have:**
+  - a branch `narrator-list/{yyyy-mm-dd}` from `develop`, into `develop`;
+  - a title starting `[Narrator list]`;
+  - the per-entry tests, which are generated, so CI covers them;
+  - the catalog-diff counts and the check results in the body;
+  - the `narrator-audio` artifact.
+- **Still required:** green CI, and a human who listened merges it.
+- **Anything else in the same PR** (a rewrite rule, the tooling) goes through the normal flow.
 
 ## Key files
 
@@ -193,7 +204,7 @@ None.
 - [stack.md](../../docs/system-docs/engineering/stack.md), Narration row: the list; the tooling in Bun; CMUdict as a dev-only download, not shipped.
 - [operator-scripts.md](../../docs/system-docs/operations/operator-scripts.md): `mise run narrator`, `clues:export-text`, `/fix-readings`.
 - [testing-strategy.md](../../docs/system-docs/engineering/testing-strategy.md): the `narrator-audio` workflow (not required).
-- [development-workflow.md](../../docs/system-docs/engineering/development-workflow.md): "Narrator list changes", **only if Wyatt approves the exception**.
+- [development-workflow.md](../../docs/system-docs/engineering/development-workflow.md): a short "Narrator list changes" section with the exception above (approved 2026-12-02). Also note in [branch-strategy.md](../../docs/system-docs/engineering/branch-strategy.md) the `narrator-list/` branch prefix.
 
 ## Branch
 `technical-improvement/GH-413-narrator-fixes`, from and into `develop`. Subtask 5 waits for GH-411 to merge.

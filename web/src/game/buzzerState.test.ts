@@ -31,6 +31,20 @@ test("no pick while paused, between rounds, after the game, or off the board", (
   }
 });
 
+test("on a Daily Double only the picker's buzzer works", () => {
+  const dd = { ...clue, dailyDouble: true };
+  const reading: RoomState = { ...initialRoom, phase: "clue_reading", activeClue: dd, controllingUserId: me };
+  expect(buzzerState(reading, me, false)).toBe("dim");
+  expect(buzzerState(reading, me, true)).toBe("early");
+  expect(buzzerState({ ...reading, phase: "buzzing_open" }, me, false)).toBe("lit");
+  expect(buzzerState({ ...reading, phase: "answering", answeringUserId: me }, me, false)).toBe("answering");
+  for (const phase of ["clue_reading", "buzzing_open", "answering"] as const) {
+    expect(
+      buzzerState({ ...reading, phase, answeringUserId: phase === "answering" ? me : undefined }, "bob", false),
+    ).toBe("idle");
+  }
+});
+
 test("buzzing states are unchanged", () => {
   const reading: RoomState = { ...initialRoom, phase: "clue_reading", activeClue: clue };
   expect(buzzerState(reading, me, false)).toBe("dim");

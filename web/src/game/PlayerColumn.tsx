@@ -53,7 +53,12 @@ export function PlayerColumn({ state }: { state: RoomState }) {
           else if (state.phase === "final_answer") label = locked ? "✓ submitted" : "writing…";
         } else if (state.phase !== "lobby" && state.controllingUserId === p.userId) {
           highlight = true;
-          label = state.phase === "daily_double_wager" ? "WAGERING" : "PICKING";
+          label =
+            state.phase === "daily_double_wager"
+              ? "WAGERING"
+              : state.phase === "buzzing_open" && state.activeClue?.dailyDouble
+                ? "BUZZ IN"
+                : "PICKING";
         }
         const score = (state.scores[p.userId] ?? 0) - (held?.userId === p.userId ? held.delta : 0);
         return (

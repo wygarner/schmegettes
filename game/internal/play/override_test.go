@@ -247,6 +247,7 @@ func TestDailyDoubleOverrideKeepsControl(t *testing.T) {
 	f.must(f.g.Wager(f.now, alice, 300))
 	f.toDeadline()
 	f.must(f.g.ReadingDone(f.now, host, "s1"))
+	f.must(f.g.Buzz(f.now, alice, "s1"))
 	f.must(f.g.Answer(f.now, alice, "s1", "nitrous"))
 	if f.g.Scores()[alice] != -300 {
 		t.Fatalf("score %d", f.g.Scores()[alice])

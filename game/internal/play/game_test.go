@@ -710,12 +710,17 @@ func TestTimerPace(t *testing.T) {
 			}
 		})
 	}
-	t.Run("a Daily Double answer has the same stages", func(t *testing.T) {
+	t.Run("a Daily Double doubles the pace's buzz window; the answer has the same stages", func(t *testing.T) {
 		f := setup(t, func(s *Setup) { ddBoard(s); s.Pace = contracts.TimerPaceFast })
 		f.must(f.g.Pick(f.now, alice, "s1"))
 		f.must(f.g.Wager(f.now, alice, 100))
 		f.toDeadline() // the wager shown, then the clue read
+		f.pastReveal()
 		f.must(f.g.ReadingDone(f.now, host, "s1"))
+		if f.g.Phase() != contracts.GamePhaseBuzzingOpen || f.g.Deadline().Sub(f.now) != 10*time.Second {
+			t.Errorf("phase %s, buzz window %v, want 10 s", f.g.Phase(), f.g.Deadline().Sub(f.now))
+		}
+		f.must(f.g.Buzz(f.now, alice, "s1"))
 		if f.g.Phase() != contracts.GamePhaseAnswering || f.g.Deadline().Sub(f.now) != answer {
 			t.Errorf("phase %s, answer cap %v", f.g.Phase(), f.g.Deadline().Sub(f.now))
 		}

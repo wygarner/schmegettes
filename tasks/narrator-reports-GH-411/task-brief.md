@@ -267,3 +267,6 @@ Agent QA on the local stack per [agent-qa.md](../../docs/system-docs/quality/age
 - `docs/system-docs/operations/operator-scripts.md`: `scripts/narrator-reports.mjs`.
 - `docs/system-docs/operations/logging-conventions.md`: the two api lines.
 - `docs/system-docs/architecture/data-and-isolation.md`: the new private table, if that doc lists tables.
+
+## Branch
+`new-feature/GH-411-narrator-reports`, from and into `develop`

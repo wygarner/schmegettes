@@ -116,7 +116,7 @@ Name and score, in join order, sharing the player column's height.
 
 ### Stage
 
-The left 72 % of every host screen: a rounded panel in the Stage gradient. Small uppercase line at the top ("VOLCANOES · $400", with a speaker icon while the narrator talks), the content as large as fits, and countdown bars along the bottom. While buzzing is open it gets a 3 px accent (`green.4`) border with a glow.
+The left 72 % of every host screen: a rounded panel in the Stage gradient. Small uppercase line at the top ("VOLCANOES · $400", with a speaker icon while the narrator talks; **not yet implemented:** the icon becomes a "Report this reading" button, [narrator reports](../features/narrator-reports/interaction-design.md)), the content as large as fits, and countdown bars along the bottom. While buzzing is open it gets a 3 px accent (`green.4`) border with a glow.
 
 ### Wager pad
 

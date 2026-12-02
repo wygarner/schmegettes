@@ -4,8 +4,9 @@
 - **No games in progress:** the deploy restarts the game server, and a game started on the old server would mix Daily Double rules. Check before approving the `production` environment.
 - **CI:** green on #402 and #409, the two implementation PRs (#409's run was dispatched: 46938286789), on #406, and on `develop` at `b0205b1` (run 46943478222, dispatched).
 - **Staging rehearsal:** Deploy Staging ran on `develop` at `833d4fe` (run 46972090365, passed). No migration in this release.
-- **End-to-end on staging:** pending.
-- **Agent QA on staging:** pending.
+- **End-to-end on staging:** passed at `833d4fe` (run 46976510883), including the new Daily Double buzz-in path in `playDailyDouble`.
+- **Agent QA on staging:** not run; the session preparing the release has no QA account credentials. Not checked by an agent on staging: GH-405, GH-399.
+- **Release PR CI:** green on #416 (run 46976409083).
 - **Production values to set first:** none found. No new secrets or variables.
 
 ## Migrations

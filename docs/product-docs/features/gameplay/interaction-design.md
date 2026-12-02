@@ -237,4 +237,4 @@ The same states as the phone, in the player column, minus what the stage already
 | Host device disconnects during the pick reveal | Paused. On return the clue screen shows at once and the clue is read |
 | 6 contestants plus the host's buzzer on a 667 × 320 screen | One-line tiles of about 35 px; all 4 board rows stay visible |
 | Only one contestant left connected | Play continues |
-| A Daily Double square | Wager, then the picker answers alone ([wagers](../wagers/interaction-design.md)) |
+| A Daily Double square | Wager, then the picker alone buzzes in (18 s) and answers ([wagers](../wagers/interaction-design.md)) |

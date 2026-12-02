@@ -134,3 +134,6 @@ No new log events. The existing buzz and answer logs cover it. Logging stays as 
 - Product docs: already merged (#400). Re-read them against the final behavior, and fix any mismatch in the same PR.
 - `docs/system-docs/architecture/realtime-game-server.md` and `docs/system-docs/engineering/testing-strategy.md`, as in subtask 4.
 - Code comments as listed above.
+
+## Branch
+`enhancement/GH-405-dd-buzz-in`, from and into `develop`

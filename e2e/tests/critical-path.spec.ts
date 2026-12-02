@@ -137,9 +137,8 @@ async function controller(players: Player[]): Promise<Player> {
 }
 
 /**
- * Says `text` into the phone's microphone once it's listening for an answer. After a buzz that
- * is moments away; after a Daily Double wager the clue is revealed and read first, so that
- * caller waits up to `timeout` (CLUE_TIMEOUT).
+ * Says `text` into the phone's microphone once it's listening for an answer, moments after a
+ * won buzz. `timeout` covers a slow start.
  */
 async function say(phone: Page, text: string, timeout = 20_000) {
   const controls = async () =>
@@ -162,7 +161,7 @@ async function say(phone: Page, text: string, timeout = 20_000) {
   expect(await phone.evaluate((t) => window.__e2e?.say(t) ?? false, text)).toBe(true);
 }
 
-/** Buzzes as soon as buzzing opens, then answers. */
+/** Buzzes as soon as buzzing opens (after the reveal and the reading), then answers. */
 async function buzzAndAnswer(phone: Page, answer: string) {
   const buzzer = phone.getByRole("button", { name: "Buzz", exact: true });
   await expect(buzzer).toHaveText(/Buzz now/, { timeout: CLUE_TIMEOUT });
@@ -191,12 +190,12 @@ async function pick(ctl: Player, which: "lowest" | "highest" | "any"): Promise<b
   return wager.isVisible();
 }
 
-/** A Daily Double for the controller: wager $5, answer, and let it be judged. */
+/** A Daily Double for the controller: wager $5, buzz in once the clue is read, answer. */
 async function playDailyDouble(ctl: Player) {
   const wager = ctl.page.getByRole("region", { name: "Wager" });
   await wager.getByRole("button", { name: "5", exact: true }).click();
   await wager.getByRole("button", { name: "Wager" }).click();
-  await say(ctl.page, "a daily double guess", CLUE_TIMEOUT);
+  await buzzAndAnswer(ctl.page, "a daily double guess");
 }
 
 /** Waits until the board is back (or Final has started). */

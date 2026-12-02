@@ -124,7 +124,7 @@ See [release-strategy.md](../operations/release-strategy.md).
 | `task-issue-transitions.yml` | PR opened / closed from a branch in this repository (fork PRs are skipped); manual (`issue`, `step`) | Spec merged → `status:in-progress`; spec closed unmerged → comment; implementation opened → `status:in-review`; merged → closed. |
 | `ci.yml` | PR into `develop` or `production`; weekly; manual | Path-filtered checks per package; `CI Complete` must pass before a PR merges. Docs/task-only PRs skip the package jobs. |
 | `deploy-staging.yml` | Push to `develop` (every merged PR, except docs-only: only `docs/`, `tasks/`, `releases/` or `.md` files); manual | Calls `deploy.yml` for staging: migrations (the release rehearsal), deploy, deployed-commit verification. |
-| `deploy-prod.yml` | Push to `production`; manual | Calls `deploy.yml` for production: migrations, deploy, deployed-commit verification. |
+| `deploy-prod.yml` | Push to `production` (except one that changes only `releases/`, such as a sign-off); manual | Calls `deploy.yml` for production: migrations, deploy, deployed-commit verification. |
 
 ## Issue labels
 

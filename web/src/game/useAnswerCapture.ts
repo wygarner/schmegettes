@@ -61,6 +61,8 @@ export function useAnswerCapture(state: RoomState, userId: string, send: (m: Cli
   const lastSentRef = useRef(0);
   // quietRef: stops listening ANSWER_QUIET_MS after the last new words, once begun.
   const quietRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // The last transcript heard: only a change counts as new words (browsers resend the same).
+  const lastTextRef = useRef("");
   // What the server has been told, and what this device knows: answer_status is sent once
   // each, and only once this player has won the buzz.
   const listeningRef = useRef(false);
@@ -109,6 +111,7 @@ export function useAnswerCapture(state: RoomState, userId: string, send: (m: Cli
     recRef.current = null;
     confirmedRef.current = false;
     finalRef.current = null;
+    lastTextRef.current = "";
     setListening(false);
     setHeard("");
   }, []);
@@ -123,12 +126,15 @@ export function useAnswerCapture(state: RoomState, userId: string, send: (m: Cli
       listeningRef.current = false;
       begunRef.current = false;
       sentRef.current = { listening: false, begun: false };
+      lastTextRef.current = "";
       setHeard("");
       rec.onStart = () => {
         listeningRef.current = true;
         report();
       };
       rec.onInterim = (text) => {
+        const changed = text !== lastTextRef.current;
+        lastTextRef.current = text;
         setHeard(text);
         const now = Date.now();
         if (confirmedRef.current && now - lastSentRef.current >= PROGRESS_MS) {
@@ -139,8 +145,8 @@ export function useAnswerCapture(state: RoomState, userId: string, send: (m: Cli
           begunRef.current = true;
           report();
         }
-        // Once begun, a pause of ANSWER_QUIET_MS ends the answer.
-        if (begunRef.current) {
+        // Once begun, ANSWER_QUIET_MS without new words ends the answer.
+        if (begunRef.current && changed) {
           clearTimeout(quietRef.current);
           quietRef.current = setTimeout(() => recRef.current?.stop(), ANSWER_QUIET_MS);
         }

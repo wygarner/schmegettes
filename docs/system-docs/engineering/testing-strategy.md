@@ -66,7 +66,7 @@ Locally, run only the tests for what you touched, with `mise run test:*`. CI run
 
 ## 6. End-to-end
 
-`e2e/tests/critical-path.spec.ts` plays one whole game: a signed-in host at 844 × 390 and two guest phones at 390 × 844, with Double Schmegettes off. It checks each step on every screen it should show on: the first buzz is judged, a wrong answer reopens buzzing, the host's override marks an answer correct, a phone reloads and is back with its score, a Daily Double is wagered and answered, both finalists wager and type a Final answer, the standings show on each phone, and the game is in My games. It takes about 5 minutes.
+`e2e/tests/critical-path.spec.ts` plays one whole game: a signed-in host at 844 × 390 and two guest phones at 390 × 844, with Double Schmegettes off. It checks each step on every screen it should show on: the first buzz is judged, a wrong answer reopens buzzing, the host's override marks an answer correct, a phone reloads and is back with its score, a Daily Double is wagered, buzzed in and answered, both finalists wager and type a Final answer, the standings show on each phone, and the game is in My games. It takes about 5 minutes.
 
 **E2E mode.** Headless Chromium can't play the narrator or recognize speech, so the pages run with `?e2e=1`: narration ends at once with nothing downloaded, and `window.__e2e.say(text)` is what the phone's microphone hears, sent through the real answer path (`web/src/lib/e2e.ts`). It exists only on the Vite dev server and in staging builds (`VITE_ENV=staging`); production builds compile it out, and CI's `web` job fails if `__e2e` is in a production bundle. Correct responses never reach phones, so the suite makes an answer right the way a host would: with an override.
 

@@ -27,6 +27,16 @@ export function buzzWindowMs(s: { buzzWindowMs?: number }): number {
   return s.buzzWindowMs ?? BUZZ_WINDOW_MS;
 }
 
+/** A Daily Double's buzz window: twice the game's, picker only (play.DDBuzzWindow). */
+export function ddBuzzWindowMs(s: { buzzWindowMs?: number }): number {
+  return 2 * buzzWindowMs(s);
+}
+
+/** The active clue's buzz window: doubled on a Daily Double. */
+export function clueBuzzWindowMs(s: { buzzWindowMs?: number; activeClue?: { dailyDouble?: boolean } }): number {
+  return s.activeClue?.dailyDouble ? ddBuzzWindowMs(s) : buzzWindowMs(s);
+}
+
 // Wagers (docs/product-docs/features/wagers/interaction-design.md, "Timing").
 
 /** "DAILY DOUBLE" over the stage before the wager. */

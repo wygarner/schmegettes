@@ -57,6 +57,10 @@ func Windows(pace contracts.TimerPace) (buzz, answer time.Duration) {
 	return BuzzWindow, AnswerWindow
 }
 
+// DDBuzzWindow is a Daily Double's buzz window: twice the game's, so the picker has time to
+// think (wagers interaction design, "Timing").
+func DDBuzzWindow(buzz time.Duration) time.Duration { return 2 * buzz }
+
 // ReadingTime estimates how long text-to-speech takes: about 2.5 words a second plus a
 // second, at most MaxReading. Buzzing opens then if the host device never reports.
 func ReadingTime(text string) time.Duration {
@@ -698,12 +702,8 @@ func (g *Game) ReadingDone(now time.Time, user, clueID string) (Effects, error) 
 	return e, nil
 }
 
-// afterReading opens buzzing, or for a Daily Double gives the picker the floor.
+// afterReading opens buzzing. On a Daily Double only the picker may buzz, for twice as long.
 func (g *Game) afterReading(now time.Time, e *Effects) {
-	if g.ddActive() {
-		g.startDDAnswer(now, e)
-		return
-	}
 	g.openBuzzing(now, e)
 }
 
@@ -711,14 +711,20 @@ func (g *Game) openBuzzing(now time.Time, e *Effects) {
 	g.phase = contracts.GamePhaseBuzzingOpen
 	g.step = stepBuzzing
 	g.answering = ""
-	g.deadline = now.Add(g.buzzWindow)
+	window := g.buzzWindow
+	if g.ddActive() {
+		window = DDBuzzWindow(window)
+	}
+	g.deadline = now.Add(window)
 	g.emitPhase(e)
 }
 
-// Buzz handles a buzzer press. Early presses lock the player out for 250 ms.
+// Buzz handles a buzzer press. Early presses lock the player out for 250 ms. On a Daily
+// Double only the picker may buzz; anyone else's press is ignored.
 func (g *Game) Buzz(now time.Time, user, clueID string) (Effects, error) {
 	var e Effects
-	if !g.isContestant(user) || g.paused || g.active == nil || g.active.ID != clueID || g.ddActive() {
+	if !g.isContestant(user) || g.paused || g.active == nil || g.active.ID != clueID ||
+		(g.ddActive() && user != g.control) {
 		return e, ErrIgnored
 	}
 	if g.attempted[user] {
@@ -925,6 +931,12 @@ func (g *Game) Timeout(now time.Time) Effects {
 	case stepReading:
 		g.afterReading(now, &e)
 	case stepBuzzing:
+		if g.ddActive() {
+			// The picker never buzzed: no answer, so it costs the wager.
+			g.answering = g.control
+			g.judge(now, &e, []string{""})
+			break
+		}
 		g.endClue(now, &e, contracts.ClueStateUnanswered)
 	case stepAnswering:
 		// Out of time while finishing: judge what was heard. Silence counts as wrong, as on
@@ -1070,7 +1082,7 @@ func (g *Game) Connect(now time.Time, user string) Effects {
 
 // Disconnect drops a socket. The host device's last socket pauses the game; a player who
 // drops while answering loses nothing and can't try this clue again. A Daily Double is the
-// exception: its answer window keeps running, and no answer costs the wager.
+// exception: its buzz and answer windows keep running, and no answer costs the wager.
 func (g *Game) Disconnect(now time.Time, user string) Effects {
 	var e Effects
 	if g.online[user] > 0 {

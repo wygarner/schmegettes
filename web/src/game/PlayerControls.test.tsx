@@ -1,5 +1,5 @@
 import { MantineProvider } from "@mantine/core";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { initialRoom, type RoomState } from "../lib/room";
 import { type Recognizer, setRecognizerFactory } from "../lib/speech";
@@ -455,11 +455,26 @@ test("the Daily Double picker wagers on the phone; others wait", () => {
   expect(screen.queryByRole("button", { name: "Wager" })).toBeNull();
 });
 
-test("nobody can buzz on a Daily Double", () => {
-  const { send } = setup({ ...base, phase: "clue_reading", activeClue: dd, controllingUserId: "bob" });
-  expect(screen.getByText("Bob is answering a Daily Double.")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /buzz/i }));
-  expect(send).not.toHaveBeenCalled();
+test("only the picker can buzz on a Daily Double", () => {
+  for (const phase of ["clue_reading", "buzzing_open"] as const) {
+    const { send } = setup({ ...base, phase, activeClue: dd, controllingUserId: "bob" });
+    expect(screen.getByText("Bob is answering a Daily Double.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Buzz" })).toHaveAttribute("data-state", "idle");
+    fireEvent.click(screen.getByRole("button", { name: /buzz/i }));
+    expect(send).not.toHaveBeenCalled();
+    cleanup();
+  }
+});
+
+test("the Daily Double picker listens, then buzzes in", () => {
+  const { send, update } = setup({ ...base, phase: "clue_reading", activeClue: dd, controllingUserId: me });
+  expect(screen.getByText("Listen…")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Buzz" })).toHaveAttribute("data-state", "dim");
+  update({ ...base, phase: "buzzing_open", activeClue: dd, controllingUserId: me, deadlineAt: Date.now() + 18000 });
+  expect(screen.getByText("BUZZ IN!")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Buzz" })).toHaveAttribute("data-state", "lit");
+  fireEvent.click(screen.getByRole("button", { name: "Buzz" }));
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: "buzz", clueId: "c1" }));
 });
 
 const finalClue = { clueId: "f", category: "ISLANDS", value: 0, state: "active" as const };

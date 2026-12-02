@@ -65,6 +65,7 @@ This is feature 1 of 3. Feature 2 adds Daily Doubles and Final Schmegettes. Feat
 - The host can **change the voice in the lobby** and hear a sample first ([lobby](../lobby/feature-brief.md#the-lobby-host-device--tv)). The same voice speaks every line: clues, Daily Double and Final lines, and the correct response.
 - The choice is **kept on that host device** for every room it hosts until the host changes it. It isn't tied to the host's account and never reaches the server. A device where the host never picked a voice gets Norman, including one that has been using Kristin only because she was the default before; it downloads Norman once (Start waits, as for any new voice). A device where the host picked Kristin or John keeps it. A device that had picked a built-in voice before gets Norman, without a message.
 - **Every voice speaks at its normal pace, and buzzing never opens before the reading ends.** There's no speed setting. The server's fallback estimate starts when the clue is picked, so the reveal and the time spent generating speech count against it.
+- **The host can report a bad reading** with one tap on the speaker icon in the stage header. It never affects the game. **Not yet implemented** ([narrator reports](../narrator-reports/feature-brief.md)).
 
 ### Answering and judging
 
@@ -79,7 +80,7 @@ This is feature 1 of 3. Feature 2 adds Daily Doubles and Final Schmegettes. Feat
 - **Incorrect:** the player loses the clue's value. Buzzing **reopens** for players who haven't tried this clue, with a fresh 9 s window. Each player gets one attempt per clue.
 - **No answer begun** within 6 s of the microphone listening counts as incorrect, as on the show, with one exception for disconnects (Fairness below).
 - A clue ends when someone answers correctly, everyone has tried, or a buzz window closes with no buzz. Then the TV shows the correct response: a short sound plays ([sound effects](../sound-effects/feature-brief.md)), the narrator says the line ("Correct, Mauna Loa is the right answer." / "Sorry, we were looking for Mauna Loa."), and **1 s after the line ends** the TV returns to the board. If the host device never reports the end of the line, the board returns **6 s** after the clue ended at the latest. The correct-response screen does not show the clue text.
-- **Daily Doubles:** the player who picks one wagers and answers alone, with no buzzing ([wagers](../wagers/feature-brief.md)).
+- **Daily Doubles:** the player who picks one wagers, then buzzes in and answers alone, with 18 s to buzz instead of 9 ([wagers](../wagers/feature-brief.md)).
 
 ### How an answer is matched
 

@@ -13,7 +13,7 @@ import { Countdown } from "./Countdown";
 import { FinalAnswerField } from "./FinalAnswerField";
 import { usePickConfirm } from "./PickConfirm";
 import { usePickReveal } from "./PickReveal";
-import { answerStageMs, buzzWindowMs, WAGER_MS } from "./timing";
+import { answerStageMs, clueBuzzWindowMs, WAGER_MS } from "./timing";
 import { useAnswerCapture } from "./useAnswerCapture";
 import { useVoicePick, type VoicePick } from "./VoicePick";
 import { WagerPad } from "./WagerPad";
@@ -331,7 +331,7 @@ function PlayerStatus({
     }
     case "clue_reading":
       if (dailyDouble && state.controllingUserId === userId) {
-        return <Status sub="Nobody else can buzz.">Listen… you'll answer when the clue ends.</Status>;
+        return <Status sub="Buzz when it lights up. Only you can answer.">Listen…</Status>;
       }
       if (dailyDouble) {
         return (
@@ -360,6 +360,13 @@ function PlayerStatus({
         </Status>
       );
     case "buzzing_open":
+      if (dailyDouble && state.controllingUserId !== userId) {
+        return (
+          <Status sub="Look at the TV.">
+            {nameOf(state, state.controllingUserId) || "Someone"} is answering a Daily Double.
+          </Status>
+        );
+      }
       if (state.attemptedUserIds.includes(userId))
         return <Status sub="You've answered this one.">Others can buzz now</Status>;
       return (
@@ -367,7 +374,7 @@ function PlayerStatus({
           <Text ff={DISPLAY} fw={700} fz={64} lh={1} c="green.4" className="sg-pop">
             BUZZ IN!
           </Text>
-          <Countdown deadlineAt={state.deadlineAt} total={buzzWindowMs(state)} height={10} />
+          <Countdown deadlineAt={state.deadlineAt} total={clueBuzzWindowMs(state)} height={10} />
         </div>
       );
     case "answering":

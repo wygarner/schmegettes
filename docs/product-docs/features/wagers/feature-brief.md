@@ -10,7 +10,7 @@ This is feature 2 of 3 ([gameplay](../gameplay/feature-brief.md) is feature 1). 
 
 | Who | Job |
 |---|---|
-| Contestant who finds a Daily Double | "I hit a Daily Double, so I decide how much to bet before I hear the clue, then I get to answer it alone." |
+| Contestant who finds a Daily Double | "I hit a Daily Double, so I decide how much to bet before I hear the clue, then I buzz in and answer it alone, with extra time to think." |
 | Contestant in Final | "I bet secretly on my phone after seeing the category, type my answer, and nobody can see my bet or copy my answer." |
 | Host (TV) | "The TV runs wagers by itself: it explains the limits, waits for bets, reads the clue, and reveals Final one player at a time." |
 | Host who plays | "I wager on the host device like everyone else, and the room can't see my Final bet even though my screen is on the TV ([lobby](../lobby/feature-brief.md))." |
@@ -21,13 +21,15 @@ This is feature 2 of 3 ([gameplay](../gameplay/feature-brief.md) is feature 1). 
 ### Daily Doubles
 
 - **Where they are.** Each Single board has **1** Daily Double and each Double board has **2**, in different categories and never in the top row. The board builder already places them ([game history](../game-history/feature-brief.md)). They look like any other cell until picked.
-- **Who plays it.** Only the player who picked it. Nobody buzzes.
+- **Who plays it.** Only the player who picked it. Only their buzzer lights; everyone else's stays dim.
 - **Reveal.** The picked cell blinks (0.6 s, as for any pick: [gameplay](../gameplay/feature-brief.md#reading-and-buzzing)). Then the TV shows "DAILY DOUBLE" over the stage for **2 s** with the Daily Double sound ([sound effects](../sound-effects/feature-brief.md)), and the narrator says "It's a Daily Double." The TV shows the category and nothing else from the clue.
 - **Wager limits.** Whole dollars from **$5** up to the larger of the player's score and the round's top value (**$800** in Single, **$1,600** in Double). A player at $0 or below can still bet up to $800 / $1,600.
 - **Entering the wager.** The player enters it on their phone (or on the host device's stage, when the host plays: the player column has no room for a number pad) with a number pad and two shortcuts: **Min** ($5) and **Max** (the limit). **Wager** confirms it. The TV shows "Alice is wagering…" with the range ("$5 – $1,200").
 - **Wager timeout: 30 s.** If no wager is confirmed in time, the wager is the minimum, $5. The game never waits forever.
 - **The wager is public.** Once confirmed, the TV shows "Alice wagers $1,000" for 2 s.
-- **Reading and answering.** The narrator says "For 1,000, here's the clue." and reads it. When the reading ends, the player's phone **starts listening on its own**, as after a won buzz: until they go quiet, at most **9 s**.
+- **Reading and buzzing.** The narrator says "For 1,000, here's the clue." and reads it. From there it plays like any clue ([gameplay](../gameplay/feature-brief.md#reading-and-buzzing)), for the picker alone: their buzzer is dim during the reading (an early press is the usual 250 ms lockout), and when the reading ends it lights. The only difference: **18 s to buzz in, twice the normal 9 s**, so they have time to think.
+- **Answering.** Pressing the buzzer starts the answer exactly as a won buzz does: the buzz-in sound, the phone listening, up to 6 s to begin and 6 s to finish ([gameplay](../gameplay/feature-brief.md#answering-and-judging)).
+- **No buzz.** If the 18 s run out without a press, it's no answer: **−wager**, as for a wrong answer.
 - **Judging.** Same generous judging as any clue. Correct: **+wager**. Incorrect or no answer: **−wager**. There is no reopen: nobody else can answer.
 - **Control.** The player keeps control either way.
 - **After.** The TV shows the correct response as for any clue (sound, the narrator's line, then 1 s: [gameplay](../gameplay/feature-brief.md#answering-and-judging)), then the board.
@@ -64,6 +66,7 @@ This is feature 2 of 3 ([gameplay](../gameplay/feature-brief.md) is feature 1). 
 | Situation | Rule |
 |---|---|
 | Daily Double player disconnects while wagering | The 30 s timer keeps running. Back in time: they wager as normal. Otherwise $5. |
+| Daily Double player disconnects before buzzing in | The 18 s keep running. Back in time: they buzz in as normal. Otherwise no answer, **−wager**. |
 | Daily Double player disconnects while answering | No answer, so **−wager**. Unlike a normal clue there's nobody to reopen buzzing for, and skipping the penalty would reward disconnecting. |
 | Finalist disconnects during the wager | Timer keeps running. Back in time: they can still lock in. Otherwise $0. |
 | Finalist disconnects while answering | The last draft the server received counts when time runs out. No draft: no answer, **−wager**. Back in time: they keep typing. |

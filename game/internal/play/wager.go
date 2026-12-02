@@ -195,14 +195,6 @@ func (g *Game) lockDD(now time.Time, e *Effects, amount int) {
 	g.emitPhase(e)
 }
 
-func (g *Game) startDDAnswer(now time.Time, e *Effects) {
-	g.answering = g.control
-	g.phase = contracts.GamePhaseAnswering
-	g.step = stepAnswering
-	g.startAnswer(now)
-	g.emitPhase(e)
-}
-
 // recoverDailyDouble resumes an active Daily Double after a restart.
 func (g *Game) recoverDailyDouble(wager *int) {
 	g.ddMax = g.ddRange()

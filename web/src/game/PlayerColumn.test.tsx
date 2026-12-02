@@ -57,3 +57,10 @@ test("the Daily Double picker's tile says WAGERING", () => {
   show([p("a", "Alice")], { phase: "daily_double_wager", controllingUserId: "a" });
   expect(screen.getByText("WAGERING")).toBeInTheDocument();
 });
+
+test("the Daily Double picker's tile says BUZZ IN while their window is open", () => {
+  const dd = { clueId: "c1", category: "SCIENCE", value: 400, state: "active" as const, dailyDouble: true };
+  show([p("a", "Alice"), p("b", "Bob")], { phase: "buzzing_open", activeClue: dd, controllingUserId: "a" });
+  expect(screen.getByText("BUZZ IN")).toBeInTheDocument();
+  expect(screen.queryByText("PICKING")).toBeNull();
+});

@@ -30,7 +30,7 @@ import { PickRevealStage, usePickReveal } from "./PickReveal";
 import { PlayerColumn } from "./PlayerColumn";
 import { PlayerControls } from "./PlayerControls";
 import { Scoreboard } from "./Scoreboard";
-import { buzzWindowMs, FINAL_SKIPPED_MS } from "./timing";
+import { clueBuzzWindowMs, FINAL_SKIPPED_MS } from "./timing";
 import { useHostSound } from "./useHostSound";
 import { useSince } from "./useSince";
 import { WagerPad } from "./WagerPad";
@@ -217,8 +217,8 @@ export function HostGame({
     void playDoubleRound();
   }, [doubleIntro]);
 
-  // A winning buzz gets the buzz-in, once: buzzing_open → answering, seen live. A mount (or a
-  // reload) straight into answering, and a Daily Double (never buzzing_open), play nothing.
+  // A winning buzz gets the buzz-in, once: buzzing_open → answering, seen live (a Daily
+  // Double's picker buzzing in too). A mount (or a reload) straight into answering plays nothing.
   const phaseRef = useRef(state.phase);
   useEffect(() => {
     const was = phaseRef.current;
@@ -457,7 +457,7 @@ function ClueView({
       {!ended && !answering && !judged && state.lastVerdict && (
         <VerdictRow state={state} verdict={state.lastVerdict} small />
       )}
-      {open && <Countdown deadlineAt={state.deadlineAt} total={buzzWindowMs(state)} />}
+      {open && <Countdown deadlineAt={state.deadlineAt} total={clueBuzzWindowMs(state)} />}
     </Stage>
   );
 }

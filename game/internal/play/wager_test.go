@@ -124,11 +124,23 @@ func TestDailyDoubleWagerAndAnswer(t *testing.T) {
 		t.Fatalf("phase %s", f.g.Phase())
 	}
 	if err := f.do(f.g.Buzz(f.now, bob, "s1")); !errors.Is(err, ErrIgnored) {
-		t.Errorf("a buzz on a Daily Double: %v", err)
+		t.Errorf("bob buzzed on Alice's Daily Double: %v", err)
 	}
+	f.pastReveal()
 	f.must(f.g.ReadingDone(f.now, host, "s1"))
+	if f.g.Phase() != contracts.GamePhaseBuzzingOpen || f.g.answering != "" {
+		t.Fatalf("phase %s, answering %q: the picker buzzes in first", f.g.Phase(), f.g.answering)
+	}
+	if want := f.now.Add(2 * BuzzWindow); !f.g.Deadline().Equal(want) {
+		t.Errorf("deadline %v, want %v (twice the buzz window)", f.g.Deadline(), want)
+	}
+	f.now = f.now.Add(10 * time.Second)
+	f.must(f.g.Buzz(f.now, alice, "s1"))
 	if f.g.Phase() != contracts.GamePhaseAnswering || f.g.answering != alice {
 		t.Fatalf("phase %s, answering %q", f.g.Phase(), f.g.answering)
+	}
+	if br := last[contracts.BuzzResult](t, f); br.Outcome != contracts.BuzzResultOutcomeWon {
+		t.Errorf("buzz %s", br.Outcome)
 	}
 	f.must(f.g.Answer(f.now, alice, "s1", "what is nitrogen"))
 	aj := last[contracts.AnswerJudged](t, f)
@@ -164,8 +176,9 @@ func TestDailyDoubleDefaultsAndMisses(t *testing.T) {
 	}
 	f.toDeadline() // shown
 	f.toDeadline() // reading
+	f.must(f.g.Buzz(f.now, alice, "s1"))
 	if f.g.answering != alice {
-		t.Fatal("the picker should answer after the reading")
+		t.Fatal("the picker should answer after buzzing in")
 	}
 	// Alice drops: her window keeps running, and silence costs the wager.
 	f.take(f.g.Disconnect(f.now, alice))
@@ -468,8 +481,129 @@ func TestDailyDoubleRecovery(t *testing.T) {
 		t.Fatalf("phase %s, wager %d", f.g.Phase(), f.g.ddWager)
 	}
 	f.toDeadline()
+	if f.g.Phase() != contracts.GamePhaseBuzzingOpen {
+		t.Errorf("phase %s: the picker buzzes in after the re-read", f.g.Phase())
+	}
+}
+
+// toDDWindow plays Alice's Daily Double on s1 with a $100 wager up to the open buzz window.
+func toDDWindow(t *testing.T, f *fixture) {
+	t.Helper()
+	f.must(f.g.Pick(f.now, alice, "s1"))
+	f.must(f.g.Wager(f.now, alice, 100))
+	f.toDeadline() // "Alice wagers $100"
+	f.toDeadline() // the reading
+	if f.g.Phase() != contracts.GamePhaseBuzzingOpen {
+		t.Fatalf("phase %s", f.g.Phase())
+	}
+}
+
+func TestDailyDoubleOnlyPickerBuzzes(t *testing.T) {
+	f := setup(t, ddBoard)
+	f.must(f.g.Pick(f.now, alice, "s1"))
+	f.must(f.g.Wager(f.now, alice, 100))
+	f.toDeadline() // shown: the clue is being read
+	before := len(all[contracts.BuzzResult](f))
+	if err := f.do(f.g.Buzz(f.now, bob, "s1")); !errors.Is(err, ErrIgnored) {
+		t.Errorf("bob's buzz during the reading: %v", err)
+	}
+	if err := f.do(f.g.Buzz(f.now, host, "s1")); !errors.Is(err, ErrIgnored) {
+		t.Errorf("the host's buzz: %v", err)
+	}
+	if n := len(all[contracts.BuzzResult](f)); n != before {
+		t.Errorf("%d buzz results sent for ignored buzzes", n-before)
+	}
+	f.must(f.g.Buzz(f.now, alice, "s1"))
+	br := last[contracts.BuzzResult](t, f)
+	if br.Outcome != contracts.BuzzResultOutcomeLockedOut || br.LockoutUntil == nil || *br.LockoutUntil != *ms(f.now.Add(Lockout)) {
+		t.Errorf("alice's early buzz: %+v", br)
+	}
+	f.toDeadline() // the reading
+	if err := f.do(f.g.Buzz(f.now, bob, "s1")); !errors.Is(err, ErrIgnored) {
+		t.Errorf("bob's buzz in the window: %v", err)
+	}
+	if f.g.Phase() != contracts.GamePhaseBuzzingOpen {
+		t.Fatalf("phase %s", f.g.Phase())
+	}
+	f.now = f.now.Add(Lockout)
+	f.must(f.g.Buzz(f.now, alice, "s1"))
 	if f.g.answering != alice {
-		t.Error("the picker answers after the re-read")
+		t.Errorf("answering %q", f.g.answering)
+	}
+}
+
+func TestDailyDoubleNoBuzzCostsTheWager(t *testing.T) {
+	f := setup(t, ddBoard)
+	toDDWindow(t, f)
+	if d := f.g.Deadline().Sub(f.now); d != DDBuzzWindow(BuzzWindow) || d != 18*time.Second {
+		t.Errorf("window %v, want 18 s", d)
+	}
+	f.toDeadline()
+	if f.g.Scores()[alice] != -100 || f.g.step != stepClueEnd || f.g.Controller() != alice {
+		t.Errorf("score %d, step %d, control %s", f.g.Scores()[alice], f.g.step, f.g.Controller())
+	}
+	aj := last[contracts.AnswerJudged](t, f)
+	if aj.Answer != "" || aj.ScoreDelta != -100 || aj.Wager == nil || *aj.Wager != 100 {
+		t.Errorf("judged %+v", aj)
+	}
+	r := recs(f, RecordAnswer)
+	if len(r) != 1 || r[0].UserID != alice || r[0].Delta != -100 || r[0].Rule != contracts.MatchRuleNothingHeard {
+		t.Errorf("answer records %+v", r)
+	}
+	if ce := last[contracts.ClueEnded](t, f); ce.State != contracts.ClueEndedStateUnanswered {
+		t.Errorf("clue ended %s", ce.State)
+	}
+}
+
+func TestDailyDoublePickerDisconnectsInTheWindow(t *testing.T) {
+	f := setup(t, ddBoard)
+	toDDWindow(t, f)
+	deadline := f.g.Deadline()
+	f.take(f.g.Disconnect(f.now, alice))
+	if !f.g.Deadline().Equal(deadline) || f.g.Phase() != contracts.GamePhaseBuzzingOpen {
+		t.Fatalf("the window should keep running: phase %s, deadline %v", f.g.Phase(), f.g.Deadline())
+	}
+	f.toDeadline()
+	if f.g.Scores()[alice] != -100 {
+		t.Errorf("score %d, want -100", f.g.Scores()[alice])
+	}
+
+	// Back in time, she can still buzz.
+	f = setup(t, ddBoard)
+	toDDWindow(t, f)
+	f.take(f.g.Disconnect(f.now, alice))
+	f.now = f.now.Add(5 * time.Second)
+	f.take(f.g.Connect(f.now, alice))
+	f.must(f.g.Buzz(f.now, alice, "s1"))
+	if f.g.answering != alice {
+		t.Errorf("answering %q", f.g.answering)
+	}
+}
+
+func TestDailyDoublePauseReopensTheFullWindow(t *testing.T) {
+	f := setup(t, ddBoard)
+	toDDWindow(t, f)
+	f.now = f.now.Add(12 * time.Second)
+	f.take(f.g.Disconnect(f.now, host))
+	f.now = f.now.Add(time.Minute)
+	f.take(f.g.Connect(f.now, host))
+	if f.g.Phase() != contracts.GamePhaseClueReading {
+		t.Fatalf("phase %s: the clue is read again", f.g.Phase())
+	}
+	f.must(f.g.ReadingDone(f.now, host, "s1"))
+	if f.g.Phase() != contracts.GamePhaseBuzzingOpen || !f.g.Deadline().Equal(f.now.Add(18*time.Second)) {
+		t.Errorf("phase %s, window %v", f.g.Phase(), f.g.Deadline().Sub(f.now))
+	}
+}
+
+func TestRegularClueKeepsItsBuzzWindow(t *testing.T) {
+	f := setup(t, ddBoard)
+	f.openBuzzing("s2")
+	if !f.g.Deadline().Equal(f.now.Add(BuzzWindow)) {
+		t.Errorf("window %v", f.g.Deadline().Sub(f.now))
+	}
+	if err := f.do(f.g.Buzz(f.now, bob, "s2")); err != nil {
+		t.Errorf("bob can buzz on a regular clue: %v", err)
 	}
 }
 

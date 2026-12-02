@@ -633,13 +633,19 @@ describe("the buzz-in sound", () => {
     buzzIn.mockRestore();
   });
 
-  test("not on a reload straight into answering, a Daily Double, or while paused", () => {
+  test("plays when a Daily Double's picker buzzes in", () => {
+    const buzzIn = vi.spyOn(sfx, "playBuzzIn");
+    const ddClue = { ...clue, dailyDouble: true };
+    const { update } = showHost({ ...open, activeClue: ddClue, controllingUserId: "a", wager: 500 });
+    update({ ...won, activeClue: ddClue, controllingUserId: "a", wager: 500 });
+    expect(buzzIn).toHaveBeenCalledTimes(1);
+    buzzIn.mockRestore();
+  });
+
+  test("not on a reload straight into answering, or while paused", () => {
     const buzzIn = vi.spyOn(sfx, "playBuzzIn");
     const reload = showHost(won);
     reload.update({ ...won, liveText: "nitro" });
-    cleanup();
-    const dd = showHost({ ...state, phase: "clue_reading", wager: 500 });
-    dd.update({ ...won, wager: 500 });
     cleanup();
     const paused = showHost(open);
     paused.update({ ...won, paused: true });

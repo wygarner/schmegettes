@@ -194,3 +194,6 @@ None.
 - [operator-scripts.md](../../docs/system-docs/operations/operator-scripts.md): `mise run narrator`, `clues:export-text`, `/fix-readings`.
 - [testing-strategy.md](../../docs/system-docs/engineering/testing-strategy.md): the `narrator-audio` workflow (not required).
 - [development-workflow.md](../../docs/system-docs/engineering/development-workflow.md): "Narrator list changes", **only if Wyatt approves the exception**.
+
+## Branch
+`technical-improvement/GH-413-narrator-fixes`, from and into `develop`. Subtask 5 waits for GH-411 to merge.

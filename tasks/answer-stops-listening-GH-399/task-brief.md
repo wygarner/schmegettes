@@ -82,3 +82,6 @@ None. The product docs already describe this behaviour; `realtime-game-server.md
 ## Hotfix
 
 Normal task PR into `develop` first. Engineering then cuts `hotfix/0.11.1-answer-stops-listening` from `origin/production` and cherry-picks the squash commit. `speech.ts` and `useAnswerCapture.ts` are identical on `production` and `develop`, so it applies cleanly. Engineering also runs the targeted tests on the hotfix branch and opens the PR to `production` (merge commit) with `releases/0.11.1/` (`tickets.md`, `metadata.md`, `internal-release-notes.md`, `user-release-notes.md`: the fix is user-visible).
+
+## Branch
+`bug-fix/GH-399-answer-stops-listening`, from and into `develop`

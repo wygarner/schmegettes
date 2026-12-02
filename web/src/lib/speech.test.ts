@@ -139,6 +139,55 @@ describe("the browser recognizer", () => {
     expect(onFinal).toHaveBeenCalledWith("exploring caves", []);
   });
 
+  test("stop() finishes with what was heard when the browser never says it stopped", async () => {
+    vi.useFakeTimers();
+    try {
+      w.SpeechRecognition = FakeRecognition;
+      const { createRecognizer, STOP_FALLBACK_MS } = await import("./speech");
+      const rec = createRecognizer();
+      if (!rec) throw new Error("no recognizer");
+      const onFinal = vi.fn();
+      rec.onFinal = onFinal;
+      rec.start();
+      const fake = FakeRecognition.last as FakeRecognition;
+      fake.stop = () => {}; // Safari, listening continuously: no onend
+      const abort = vi.spyOn(fake, "abort");
+      fake.onresult?.({ results: results(["paris"]) });
+      rec.stop();
+      vi.advanceTimersByTime(STOP_FALLBACK_MS - 1);
+      expect(onFinal).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(abort).toHaveBeenCalled();
+      expect(onFinal).toHaveBeenCalledWith("paris", []);
+      fake.onend?.(); // the browser says so late: no second answer
+      expect(onFinal).toHaveBeenCalledTimes(1);
+      expect(fake.starts).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("stop() finishes once when the browser says it stopped", async () => {
+    vi.useFakeTimers();
+    try {
+      w.SpeechRecognition = FakeRecognition;
+      const { createRecognizer, STOP_FALLBACK_MS } = await import("./speech");
+      const rec = createRecognizer();
+      if (!rec) throw new Error("no recognizer");
+      const onFinal = vi.fn();
+      rec.onFinal = onFinal;
+      rec.start();
+      const fake = FakeRecognition.last as FakeRecognition;
+      fake.onresult?.({ results: results(["paris"]) });
+      rec.stop();
+      vi.advanceTimersByTime(STOP_FALLBACK_MS);
+      expect(onFinal).toHaveBeenCalledTimes(1);
+      expect(onFinal).toHaveBeenCalledWith("paris", []);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test("a refusal ends it without listening again", async () => {
     w.SpeechRecognition = FakeRecognition;
     const { createRecognizer } = await import("./speech");

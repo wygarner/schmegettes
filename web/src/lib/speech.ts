@@ -34,7 +34,8 @@ export function finalAnnouncement(category: string): string {
 /**
  * A listener: interim text while the player talks, then one final result when stop() is
  * called. A pause doesn't end it: when the browser stops listening on its own, it starts
- * again and keeps what was heard (lenient-judging).
+ * again and keeps what was heard (lenient-judging). stop() ends it within STOP_FALLBACK_MS
+ * even when the browser doesn't say it stopped (Safari, listening continuously).
  */
 export interface Recognizer {
   start(): void;
@@ -106,6 +107,10 @@ function browserRecognition(): RecognitionConstructor | undefined {
 /** How many times a recognizer starts again after the browser stops it on its own. */
 export const MAX_RESTARTS = 8;
 
+/** How long stop() waits for the browser to say it stopped before finishing anyway. Below
+ * ANSWER_GRACE_MS, so the answer still reaches the server in time. */
+export const STOP_FALLBACK_MS = 750;
+
 const join = (a: string, b: string) => [a, b].filter(Boolean).join(" ");
 
 function createBrowserRecognizer(): Recognizer | null {
@@ -126,14 +131,26 @@ function createBrowserRecognizer(): Recognizer | null {
   let started = false;
   let restarts = 0;
   let done = false;
+  let fallback: ReturnType<typeof setTimeout> | undefined;
   const recognizer: Recognizer = {
     start: () => rec.start(),
     stop: () => {
       stopping = true;
+      clearTimeout(fallback);
+      // Safari may never fire onend after stop(): finish with what was heard.
+      fallback = setTimeout(() => {
+        try {
+          rec.abort();
+        } catch {
+          // already stopped
+        }
+        finish();
+      }, STOP_FALLBACK_MS);
       rec.stop();
     },
     abort: () => {
       done = true;
+      clearTimeout(fallback);
       rec.abort();
       restorePlaybackSession();
     },
@@ -145,6 +162,7 @@ function createBrowserRecognizer(): Recognizer | null {
     recognizer.onInterim?.(transcript);
   };
   const finish = () => {
+    clearTimeout(fallback);
     if (done) return;
     done = true;
     // Listening switched iOS to play-and-record; the narrator needs playback again.

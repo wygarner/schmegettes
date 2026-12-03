@@ -2,7 +2,7 @@
 
 **Source of truth:** `scripts/deploy.mjs` (the only deploy implementation; `mise run deploy -- --help`), `.github/workflows/deploy.yml` (its caller, from `deploy-staging.yml` and `deploy-prod.yml`), `api/fly.toml` and `game/fly.toml` (production), `staging/fly.toml` (staging), `scripts/staging.mjs`, `web/scripts/vercel-deploy.mjs`
 
-Hosting was decided on 2026-11-10: **Fly.io** for `api` and `game`, **Vercel** for `web`, **Supabase** for the database. A push to `develop` deploys staging (`deploy-staging.yml`; skipped when the push changes only `docs/`, `tasks/`, `releases/` or `.md` files, so staging can trail `develop` by docs commits) and a push to `production` deploys production (`deploy-prod.yml`; skipped when the push changes only `releases/`, as a sign-off does, so production can trail the branch by a sign-off). Both run `deploy.yml`, which calls the shared deploy command (`scripts/deploy.mjs`); an operator runs the same command when Actions is unavailable ([Deploying without Actions](#deploying-without-actions)). Players use **`https://schmegettes.app`** (production) and **`https://staging.schmegettes.app`** (staging); see [Domains](#domains). The api and game keep their `fly.dev` hostnames: production `schmegettes-{api,game}-prod.fly.dev`; staging `schmegettes-api-staging.fly.dev` for both, with game on port 8443. Every URL comes from configuration, so changing a domain changes configuration only.
+Hosting was decided on 2026-11-10: **Fly.io** for `api` and `game`, **Vercel** for `web`, **Supabase** for the database. A push to `develop` deploys staging (`deploy-staging.yml`; skipped when the push changes only `docs/`, `tasks/`, `releases/` or `.md` files, so staging can trail `develop` by docs commits) and a push to `production` deploys production (`deploy-prod.yml`; skipped when the push changes only `releases/`). Both run `deploy.yml`, which calls the shared deploy command (`scripts/deploy.mjs`); an operator runs the same command when Actions is unavailable ([Deploying without Actions](#deploying-without-actions)). Players use **`https://schmegettes.app`** (production) and **`https://staging.schmegettes.app`** (staging); see [Domains](#domains). The api and game keep their `fly.dev` hostnames: production `schmegettes-{api,game}-prod.fly.dev`; staging `schmegettes-api-staging.fly.dev` for both, with game on port 8443. Every URL comes from configuration, so changing a domain changes configuration only.
 
 ## Environments
 
@@ -92,7 +92,7 @@ The workflows and the operator run the same command, so this path is the same de
 
 5. If it fails, it says what deployed. Fix the cause and run it again, or roll back ([release-strategy.md](./release-strategy.md#rollback)). `mise run deploy -- verify staging all --sha <commit>` checks any time which commit each component runs, without changing anything.
 
-A production deploy by hand doesn't replace the release steps: health confirmation and sign-off follow as usual ([release-strategy.md](./release-strategy.md)).
+A production deploy by hand doesn't replace the release steps: health confirmation and What's new follow as usual ([release-strategy.md](./release-strategy.md)).
 
 ## Setting up an environment
 

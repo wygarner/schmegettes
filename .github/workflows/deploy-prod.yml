@@ -1,12 +1,12 @@
 name: Deploy Production
 
-# A merge to production deploys it, except a release's sign-off: migrate, deploy api/game (Fly.io) and web (Vercel), verify.
+# A merge to production deploys it, except one that changes only releases/: migrate, deploy api/game (Fly.io) and web (Vercel), verify.
 # The jobs live in deploy.yml; docs/system-docs/operations/deployment.md has the contract.
 on:
   push:
     branches:
       - production
-    # A release's sign-off changes only releases/, so it deploys nothing. A push is skipped only
+    # A push that changes only releases/ (release-doc fixups) deploys nothing. A push is skipped only
     # when every changed file matches.
     paths-ignore:
       - "releases/**"

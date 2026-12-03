@@ -78,8 +78,11 @@ export function narratorOutput(c: AudioContext): AudioNode {
   return bridge.node;
 }
 
-/** Call from a tap. */
-export function unlockAudio(): void {
+/**
+ * Turns every part of sound back on: the playback session, the context, and the <audio>
+ * bridge. Browsers may refuse the last two outside a tap; outputHealth says whether it worked.
+ */
+export function restoreOutput(): void {
   ensurePlaybackSession();
   const c = audioContext();
   if (c && c.state !== "running") void c.resume().catch(() => undefined);
@@ -87,6 +90,77 @@ export function unlockAudio(): void {
     narratorOutput(c);
     void bridge?.element.play().catch(() => undefined);
   }
+}
+
+/** Call from a tap. */
+export function unlockAudio(): void {
+  restoreOutput();
+}
+
+/**
+ * Whether sound actually plays, not just whether the context says so:
+ * - "suspended": the context isn't running.
+ * - "stalled": it says running, but its clock doesn't move (iOS, after the background or
+ *   an interruption). Only a new context, made in a tap, plays again.
+ * - "bridge_paused": the <audio> bridge everything plays through is paused.
+ */
+export type OutputHealth = "ok" | "suspended" | "stalled" | "bridge_paused";
+
+/** How long the clock is watched, and how far it must move in that time. */
+export const STALL_SAMPLE_MS = 150;
+export const STALL_MIN_ADVANCE_S = 0.05;
+
+export async function outputHealth(
+  c: AudioContext,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+): Promise<OutputHealth> {
+  const running = () => (c.state as string) === "running";
+  if (!running()) return "suspended";
+  const before = c.currentTime;
+  await wait(STALL_SAMPLE_MS);
+  if (!running()) return "suspended";
+  if (c.currentTime - before < STALL_MIN_ADVANCE_S) return "stalled";
+  if (c === ctx && bridge?.element.paused) return "bridge_paused";
+  return "ok";
+}
+
+const contextListeners = new Set<(c: AudioContext | null) => void>();
+
+/** Called with the new context after recreateAudioContext. Returns the unsubscribe. */
+export function onAudioContextChange(fn: (c: AudioContext | null) => void): () => void {
+  contextListeners.add(fn);
+  return () => contextListeners.delete(fn);
+}
+
+/**
+ * Replaces a stalled context with a new one. Synchronous, because it must run inside a tap:
+ * iOS only lets a context start from a gesture. Callers stop what's playing first.
+ */
+export function recreateAudioContext(): AudioContext | null {
+  const old = ctx;
+  if (bridge) {
+    try {
+      bridge.element.pause();
+      bridge.element.srcObject = null;
+    } catch {
+      // gone already
+    }
+  }
+  ctx = null;
+  bridge = null;
+  try {
+    void old?.close().catch(() => undefined);
+  } catch {
+    // closed already
+  }
+  restoreOutput();
+  for (const fn of contextListeners) fn(ctx);
+  return ctx;
+}
+
+/** Whether this device plays sound through the <audio> bridge (telemetry). */
+export function bridgeInUse(): boolean {
+  return needsBridge();
 }
 
 /** Tests only. */

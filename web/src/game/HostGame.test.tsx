@@ -221,6 +221,33 @@ function host(s: RoomState, send = vi.fn()) {
   return send;
 }
 
+test('a missed spoken pick: the TV says "Come again?" once per miss, and only on the board', async () => {
+  const view = (s: RoomState) => (
+    <MantineProvider>
+      <MemoryRouter>
+        <HostGame state={s} send={vi.fn()} hostUserId="host" />
+      </MemoryRouter>
+    </MantineProvider>
+  );
+  const said = () => spoken.filter((l) => l.text === "Come again?").length;
+  const { rerender } = render(view(onBoard));
+  expect(said()).toBe(0);
+
+  rerender(view({ ...onBoard, pickMissed: { seq: 5, userId: "a" } }));
+  await waitFor(() => expect(said()).toBe(1));
+  rerender(view({ ...onBoard, pickMissed: { seq: 5, userId: "a" }, scores: { a: 0, host: 0 } }));
+  rerender(view({ ...onBoard, pickMissed: { seq: 8, userId: "a" } }));
+  await waitFor(() => expect(said()).toBe(2));
+  cleanup();
+
+  // Paused, or not on the board: nothing.
+  render(view({ ...onBoard, paused: true, pickMissed: { seq: 9, userId: "a" } }));
+  cleanup();
+  render(view({ ...onBoard, phase: "clue_reading", activeClue: clue, pickMissed: { seq: 10, userId: "a" } }));
+  await act(async () => {});
+  expect(said()).toBe(2);
+});
+
 test("the TV board can't be tapped when it isn't the host's pick", () => {
   host({ ...onBoard, hostPlays: false });
   expect(screen.getByRole("button", { name: "OPERA for 200" })).toBeDisabled();
@@ -432,15 +459,18 @@ describe("the host plays Final", () => {
 });
 
 describe("the host picks by voice", () => {
-  let rec: Recognizer & { started: number };
+  let rec: Recognizer & { started: number; aborted: number };
   beforeEach(() => {
     rec = {
       started: 0,
+      aborted: 0,
       start() {
         this.started++;
       },
       stop() {},
-      abort() {},
+      abort() {
+        this.aborted++;
+      },
     };
     setRecognizerFactory(() => rec);
   });
@@ -454,6 +484,19 @@ describe("the host picks by voice", () => {
     expect(rec.started).toBe(1);
     act(() => rec.onFinal?.("opera for 200"));
     expect(send).toHaveBeenCalledWith({ type: "select_clue", clueId: "c2", via: "voice" });
+  });
+
+  test("tapping the stage board while listening stops the spoken pick", async () => {
+    const send = host({ ...onBoard, hostPlays: true, controllingUserId: "host" });
+    const buzzer = screen.getByRole("button", { name: "Buzz" });
+    fireEvent.click(buzzer);
+    expect(buzzer).toHaveAttribute("data-state", "listening");
+    fireEvent.click(screen.getByRole("button", { name: "OPERA for 200" }));
+    await screen.findByRole("button", { name: "Pick" });
+    expect(rec.aborted).toBe(1);
+    expect(buzzer).toHaveAttribute("data-state", "pick");
+    act(() => rec.onFinal?.(""));
+    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: "voice_pick_missed" }));
   });
 
   test("the column shows what it hears, and why a pick failed", () => {

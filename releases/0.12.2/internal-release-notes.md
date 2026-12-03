@@ -3,8 +3,8 @@
 ## Before merging
 - **CI:** green on #426 (implementation), #424 (task spec) and #423 (product brief).
 - **Staging rehearsal:** Deploy Staging ran on `develop` at `4fbf6b7` (run 47188484349, passed). No migration in this release.
-- **End-to-end on staging:** pending.
-- **Agent QA on staging:** pending.
+- **End-to-end on staging:** passed at `4fbf6b7` (run 47199098572). The suite runs in E2E mode, which skips narration, so it doesn't exercise host sound.
+- **Agent QA on staging:** not run. The session preparing the release has no QA account credentials, and headless browsers can't reproduce the iOS failures this fixes. Unit tests cover the health check, restore, recreate, and the return and tap paths (`hostSound.test.ts`, `audio.test.ts`).
 - **Human checks on staging (required: narrator sound on a real iPhone host is on the human checklist).** Host on an iPhone, mid-game, with phones joined:
   1. Switch to another app for 10 s and come back. Either the narrator is heard on the next line with no tap, or **Tap to turn on sound** shows, the game is paused, and one tap brings back the narrator and sound effects.
   2. Lock the screen for 10 s and unlock. Same result.
@@ -13,7 +13,7 @@
   5. The overlay never shows when sound is actually fine, and a tap always clears it, possibly after a second tap (review finding 1, below).
   6. Desktop Chrome and Safari: switching tabs and coming back never shows the overlay.
   Result: pending.
-- **Release PR CI:** pending.
+- **Release PR CI:** green on #427 (run 47198879431) after one rerun. The first attempt failed in `src/pages/Home.test.tsx` ("a device without host access enters its host code before the name": `Your name` not found within the 1 s `waitFor`). That's a timing flake unrelated to this release: the branch differs from `develop` only in `releases/`, and the same code passed on #426 and on the rerun.
 - **Production values to set first:** none. No new secrets or variables.
 - **No games in progress** when approving the `production` environment: the web deploy reloads hosts' pages on their next navigation, and the game server is redeployed with the same code.
 
@@ -42,6 +42,7 @@ None changed. `host_sound {on}` is unchanged. Faro events `host_sound_off` / `ho
 - Still open from 0.12.1: spoken-pick per-device details. From 0.12.0: GH-405 on a real stack; GH-399 on a real iPhone; narrator timing and the buzz-in sound on a Daily Double with a real iPhone host. From 0.11.0: GH-385 on staging; 256 MB on Fly under load. From 0.10.0: iPhone Safari sign-in and autofill while joining. From 0.9.0: each narrator voice by ear. From 0.8.0: Android keyboard on the Fold 8, a pause mid-answer. (0.8.0's "iPhone host sound recovery" is covered by this release's human checks.)
 
 ## Known issues
+- New: `Home.test.tsx` "a device without host access enters its host code before the name" can time out in CI (seen once on #427).
 - Carried from 0.11.0: `/admin` scrolls at 844×390 for a grantor; Grafana apply reports the same formatting changes every run.
 
 ## After deploy

@@ -3,7 +3,7 @@
 ## Before merging
 - **CI:** green on #420, the implementation PR (including the review fix at `c8d9985`), and on #417 and #418.
 - **Staging rehearsal:** Deploy Staging ran on `develop` at `1d63aca` (run 47141830805, passed). No migration in this release.
-- **End-to-end on staging:** pending.
+- **End-to-end on staging:** passed at `1d63aca` (run 47148216536). The suite doesn't speak picks: E2E mode skips the recognizer and narration.
 - **Agent QA on staging:** not run; the session preparing the release has no QA account credentials. Unit and integration tests cover the server's `pick_missed` rules, the phone's quiet timer, and the TV's "Come again?".
 - **Human checks on staging (required: spoken input through a real phone microphone is on the human checklist).** On desktop Chrome and on an iPhone:
   1. Press, say "<category> for <value>", go quiet: the clue is picked about 3 s after the last word.
@@ -13,7 +13,7 @@
   5. Press, then tap a clue: listening stops, the Pick/Cancel sheet opens, the TV says nothing.
   6. Answers (after a buzz) still end about 1.5 s after the last word.
   Result: pending.
-- **Release PR CI:** pending.
+- **Release PR CI:** green on #422 (run 47148192106).
 - **Production values to set first:** none. No new secrets or variables.
 - **No games in progress** when approving the `production` environment: the deploy restarts the game server.
 

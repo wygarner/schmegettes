@@ -127,7 +127,7 @@ Follow `docs/system-docs/operations/release-strategy.md` exactly:
 4. `gh pr merge --merge` (never squash).
 5. Confirm `deploy-prod.yml` passed for the merge commit, including "Verify deployed commit". No run → ask the human, then `gh workflow run deploy-prod.yml --ref production`.
 6. Confirm production health with the human.
-7. Only then: sign-off PR setting `released: true` and `release-date`, merged with `--merge`.
+7. Only then: post What's new from `user-release-notes.md` (release-strategy.md step 7).
 
 ---
 
@@ -139,6 +139,6 @@ Follow `docs/system-docs/operations/release-strategy.md` exactly:
 - Never create, edit, label, or close task issues; GitHub Actions own every issue write
 - No separate completion PR: task folder deletion is the implementation PR's final commit
 - Never release from red CI; never squash a release or hotfix PR
-- Never mark a release released before production health is confirmed
+- Never announce a release to players before production health is confirmed
 - Never write or approve logs containing tokens, credentials, emails, or full payloads
 - Never run a full test suite locally; scope to what changed

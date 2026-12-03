@@ -1,0 +1,5 @@
+issue: 419
+key: GH-419
+title: "A spoken pick stops listening after 3 seconds of quiet, and the narrator says \\\"Come again?\\\" on a miss"
+task-type: bug-fix
+created: 2026-12-03

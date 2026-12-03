@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { matchPickAny } from "../lib/pickByVoice";
 import type { BoardClue } from "../lib/room";
 import { createRecognizer, type Recognizer, recognitionSupported } from "../lib/speech";
+import { PICK_QUIET_MS } from "./timing";
 
 const PROBLEMS = {
   "no-category": "Didn't catch the category.",
@@ -45,7 +46,9 @@ export interface VoicePick {
 /**
  * A spoken pick: the player in control presses their buzzer and says "Science for 400", and
  * the matching clue is picked with no confirmation. There is no separate microphone button
- * (docs/product-docs/features/gameplay/interaction-design.md).
+ * (docs/product-docs/features/gameplay/interaction-design.md). Listening ends PICK_QUIET_MS
+ * after the last new words, or after the press if nothing is said; the recognizer keeps
+ * listening through pauses until it's stopped.
  */
 export function useVoicePick(
   board: BoardClue[],
@@ -57,12 +60,21 @@ export function useVoicePick(
   const [heard, setHeard] = useState("");
   const [problem, setProblem] = useState("");
   const recRef = useRef<Recognizer | null>(null);
+  // quietRef: stops listening PICK_QUIET_MS after the press or the last new words.
+  const quietRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const latest = useRef({ board, onPick, quickPicks, report });
   latest.current = { board, onPick, quickPicks, report };
 
-  useEffect(() => () => recRef.current?.abort(), []);
+  useEffect(
+    () => () => {
+      clearTimeout(quietRef.current);
+      recRef.current?.abort();
+    },
+    [],
+  );
 
   const cancel = useCallback(() => {
+    clearTimeout(quietRef.current);
     const rec = recRef.current;
     recRef.current = null;
     rec?.abort();
@@ -82,9 +94,24 @@ export function useVoicePick(
     }
     const rec = createRecognizer();
     if (!rec) return;
-    rec.onInterim = setHeard;
+    const quiet = () => {
+      clearTimeout(quietRef.current);
+      quietRef.current = setTimeout(() => {
+        if (recRef.current === rec) rec.stop();
+      }, PICK_QUIET_MS);
+    };
+    let last = "";
+    rec.onInterim = (text) => {
+      setHeard(text);
+      // Only new words keep it listening; a result the browser sends again doesn't.
+      if (text !== last) {
+        last = text;
+        quiet();
+      }
+    };
     rec.onFinal = (text, alternatives = []) => {
       if (recRef.current !== rec) return; // cancelled
+      clearTimeout(quietRef.current);
       recRef.current = null;
       setListening(false);
       setHeard(text);
@@ -109,6 +136,7 @@ export function useVoicePick(
       rec.start(); // from the press: iOS only opens the microphone from a user gesture
       recRef.current = rec;
       setListening(true);
+      quiet();
     } catch {
       setProblem("Turn on the microphone to pick by voice.");
     }

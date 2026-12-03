@@ -37,6 +37,7 @@ export function PlayerControls({
   buzzerHeight,
   onLeave,
   home,
+  pickConfirmOpen = false,
 }: {
   state: RoomState;
   userId: string;
@@ -50,6 +51,8 @@ export function PlayerControls({
   onLeave?: () => void;
   /** The Home control, at the left of the header row (phones). */
   home?: ReactNode;
+  /** The host device's own tap confirmation (the stage board) is open. */
+  pickConfirmOpen?: boolean;
 }) {
   const capture = useAnswerCapture(state, userId, send);
   const confirm = usePickConfirm(state, userId, send, { bottom: !compact });
@@ -72,11 +75,13 @@ export function PlayerControls({
     return () => clearTimeout(id);
   }, [lockedUntil]);
 
-  // A spoken pick stops listening when the board goes away or control moves.
-  const { cancel: cancelVoice, toggle: toggleVoice } = voice;
+  // A spoken pick stops listening when the board goes away or control moves, or when a tapped
+  // pick is waiting for confirmation: nothing is picked by voice and nothing is reported.
+  const { cancel: cancelVoice, toggle: toggleVoice, listening: voiceListening } = voice;
+  const tapping = confirm.open || pickConfirmOpen;
   useEffect(() => {
-    if (!picking) cancelVoice();
-  }, [picking, cancelVoice]);
+    if (!picking || (tapping && voiceListening)) cancelVoice();
+  }, [picking, tapping, voiceListening, cancelVoice]);
 
   const buzzable = canBuzz(state, userId);
   const press = useCallback(() => {

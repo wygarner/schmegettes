@@ -50,6 +50,9 @@
       "$ref": "#/$defs/GamePaused"
     },
     {
+      "$ref": "#/$defs/PickMissed"
+    },
+    {
       "$ref": "#/$defs/TimerTick"
     },
     {
@@ -745,6 +748,27 @@
         }
       },
       "required": ["type", "roomId", "seq", "paused"],
+      "additionalProperties": false
+    },
+    "PickMissed": {
+      "description": "A spoken pick by the player in control picked nothing; the host device says \"Come again?\". Sent live only, at most once every 3 s per room, never while paused, and never in a snapshot.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "pick_missed"
+        },
+        "roomId": {
+          "$ref": "../domain.schema.json#/$defs/Uuid"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "userId": {
+          "$ref": "../domain.schema.json#/$defs/Uuid"
+        }
+      },
+      "required": ["type", "roomId", "seq", "userId"],
       "additionalProperties": false
     },
     "TimerTick": {

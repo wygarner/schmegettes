@@ -342,6 +342,30 @@ describe("overrides, the scoreboard and Rematch", () => {
     expect(s.phase).toBe("lobby");
   });
 
+  test("a missed pick is kept until anything moves on, so it's never said late", () => {
+    const missed = (s: RoomState) => reduceRoom(s, { type: "pick_missed", roomId: "r", seq: 9, userId: "a" });
+    let s = missed({ ...playing, phase: "board" });
+    expect(s.pickMissed).toEqual({ seq: 9, userId: "a" });
+    expect(reduceRoom(s, { type: "game_paused", roomId: "r", seq: 10, paused: true }).pickMissed).toBeUndefined();
+    expect(reduceRoom(s, { type: "game_paused", roomId: "r", seq: 10, paused: false }).pickMissed).toBeUndefined();
+    expect(
+      reduceRoom(s, { type: "phase_changed", roomId: "r", seq: 10, phase: "clue_reading" }).pickMissed,
+    ).toBeUndefined();
+    expect(
+      reduceRoom(s, { type: "round_started", roomId: "r", seq: 10, round: "double", board: [] }).pickMissed,
+    ).toBeUndefined();
+    s = reduceRoom(s, {
+      type: "room_snapshot",
+      roomId: "r",
+      seq: 10,
+      phase: "board",
+      round: "single",
+      players,
+      board: [],
+    });
+    expect(s.pickMissed).toBeUndefined();
+  });
+
   test("a pause says why, and a resume clears it", () => {
     let s = reduceRoom(playing, { type: "game_paused", roomId: "r", seq: 1, paused: true, reason: "host_sound" });
     expect(s.paused).toBe(true);

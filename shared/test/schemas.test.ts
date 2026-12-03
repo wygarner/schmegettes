@@ -61,6 +61,9 @@ describe("server messages", () => {
       }),
     ).toBe(true);
     expect(server({ type: "game_paused", roomId: ROOM, seq: 5, paused: true })).toBe(true);
+    expect(server({ type: "pick_missed", roomId: ROOM, seq: 5, userId: USER })).toBe(true);
+    expect(server({ type: "pick_missed", roomId: ROOM, seq: 5 })).toBe(false);
+    expect(server({ type: "pick_missed", roomId: ROOM, seq: 5, userId: USER, heard: "x" })).toBe(false);
     expect(
       server({
         type: "phase_changed",

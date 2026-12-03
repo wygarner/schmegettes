@@ -26,6 +26,9 @@ export function dailyDoubleAnnouncement(wager: number): string {
   return `For ${wager}, here's the clue.`;
 }
 
+/** Said by the TV when a spoken pick picked nothing (pick_missed). */
+export const COME_AGAIN = "Come again?";
+
 /** Said when the Final category appears. Keep in sync with play.FinalAnnouncement. */
 export function finalAnnouncement(category: string): string {
   return `The Final Schmegettes category is: ${category}.`;

@@ -19,6 +19,7 @@ export type ServerMessage =
   | RoundStarted
   | GameOver
   | GamePaused
+  | PickMissed
   | TimerTick
   | Error
   | Pong;
@@ -454,6 +455,15 @@ export interface GamePaused {
   seq: number;
   paused: boolean;
   reason?: PauseReason;
+}
+/**
+ * A spoken pick by the player in control picked nothing; the host device says "Come again?". Sent live only, at most once every 3 s per room, never while paused, and never in a snapshot.
+ */
+export interface PickMissed {
+  type: "pick_missed";
+  roomId: string;
+  seq: number;
+  userId: string;
 }
 /**
  * Sent at most once per second. Clients render from deadlineAt and use ticks only to correct drift.

@@ -546,6 +546,23 @@ type PhaseChanged struct {
 	WagerMin *int `json:"wagerMin,omitempty" yaml:"wagerMin,omitempty" mapstructure:"wagerMin,omitempty"`
 }
 
+// A spoken pick by the player in control picked nothing; the host device says
+// "Come again?". Sent live only, at most once every 3 s per room, never while
+// paused, and never in a snapshot.
+type PickMissed struct {
+	// RoomId corresponds to the JSON schema field "roomId".
+	RoomId Uuid `json:"roomId" yaml:"roomId" mapstructure:"roomId"`
+
+	// Seq corresponds to the JSON schema field "seq".
+	Seq int `json:"seq" yaml:"seq" mapstructure:"seq"`
+
+	// Type corresponds to the JSON schema field "type".
+	Type interface{} `json:"type" yaml:"type" mapstructure:"type"`
+
+	// UserId corresponds to the JSON schema field "userId".
+	UserId Uuid `json:"userId" yaml:"userId" mapstructure:"userId"`
+}
+
 type Ping struct {
 	// Type corresponds to the JSON schema field "type".
 	Type interface{} `json:"type" yaml:"type" mapstructure:"type"`

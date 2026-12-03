@@ -243,6 +243,24 @@ func validVoicePickMissed(m contracts.VoicePickMissed) bool {
 	return true
 }
 
+// pickMissedEvery: the host device says "Come again?" at most this often per room, however
+// fast misses arrive (tasks GH-419 product brief). Independent of the miss log's own limit,
+// which stops after 20 misses per game.
+const pickMissedEvery = 3 * time.Second
+
+// allowPickMissed reports whether a miss may be announced now (never while paused).
+func (r *Room) allowPickMissed(now time.Time) bool {
+	if r.game.Paused() {
+		return false
+	}
+	last := r.pickMissedSent
+	if last.gameID == r.gameID && !last.last.IsZero() && now.Sub(last.last) < pickMissedEvery {
+		return false
+	}
+	r.pickMissedSent = voicePickLimit{gameID: r.gameID, last: now}
+	return true
+}
+
 func (r *Room) allowVoicePickMiss(userID string, now time.Time) bool {
 	limit := r.voicePickMisses[userID]
 	if limit.gameID != r.gameID {
@@ -379,6 +397,12 @@ func (r *Room) handleGame(ctx context.Context, c *Client, kind string, data []by
 		}
 		if r.game == nil || r.phase != contracts.GamePhaseBoard || r.game.Controller() != c.UserID {
 			return true
+		}
+		if r.allowPickMissed(now) {
+			r.sendGame(play.Broadcast{All: contracts.PickMissed{
+				Type: "pick_missed", RoomId: contracts.Uuid(r.id), Seq: r.nextSeq(), UserId: contracts.Uuid(c.UserID),
+			}})
+			r.log.Debug("pick missed sent", "game_id", r.gameID, "user_id", c.UserID)
 		}
 		if !r.allowVoicePickMiss(c.UserID, now) {
 			return true

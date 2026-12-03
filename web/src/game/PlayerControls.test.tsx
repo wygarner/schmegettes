@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { initialRoom, type RoomState } from "../lib/room";
 import { type Recognizer, setRecognizerFactory } from "../lib/speech";
 import { PlayerControls } from "./PlayerControls";
-import { ANSWER_QUIET_MS, PICK_REVEAL_MS } from "./timing";
+import { ANSWER_QUIET_MS, PICK_QUIET_MS, PICK_REVEAL_MS } from "./timing";
 
 const me = "me";
 const clue = { clueId: "c1", category: "SCIENCE", value: 400, state: "active" as const };
@@ -347,6 +347,49 @@ test("pressing the buzzer again while listening cancels the pick", () => {
   expect(rec.aborted).toBe(1);
   expect(buzzer).toHaveAttribute("data-state", "pick");
   act(() => rec.onFinal?.("science for four hundred")); // late result from the cancelled recognizer
+  expect(send).not.toHaveBeenCalled();
+});
+
+test("tapping a clue while listening stops listening: nothing is picked by voice or reported", async () => {
+  vi.useFakeTimers();
+  try {
+    const { send } = setup({ ...base, phase: "board", controllingUserId: me });
+    const buzzer = screen.getByRole("button", { name: "Buzz" });
+    fireEvent.click(buzzer);
+    expect(buzzer).toHaveAttribute("data-state", "listening");
+    fireEvent.click(screen.getByRole("button", { name: "SCIENCE for 400" }));
+    expect(rec.aborted).toBe(1);
+    expect(buzzer).toHaveAttribute("data-state", "pick");
+    act(() => vi.advanceTimersByTime(PICK_QUIET_MS * 2));
+    expect(rec.stopped).toBe(0);
+    act(() => rec.onFinal?.("")); // a late result from the cancelled recognizer
+    expect(send).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Didn't hear anything/)).not.toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("the host device's tap confirmation stops the host's spoken pick", () => {
+  const send = vi.fn();
+  const view = (pickConfirmOpen: boolean) => (
+    <MantineProvider>
+      <PlayerControls
+        state={{ ...base, phase: "board", controllingUserId: me }}
+        userId={me}
+        send={send}
+        compact
+        pickConfirmOpen={pickConfirmOpen}
+      />
+    </MantineProvider>
+  );
+  const r = render(view(false));
+  fireEvent.click(screen.getByRole("button", { name: "Buzz" }));
+  expect(rec.started).toBe(1);
+  r.rerender(view(true));
+  expect(rec.aborted).toBe(1);
+  expect(screen.getByRole("button", { name: "Buzz" })).toHaveAttribute("data-state", "pick");
+  act(() => rec.onFinal?.(""));
   expect(send).not.toHaveBeenCalled();
 });
 

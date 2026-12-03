@@ -1,0 +1,5 @@
+issue: 425
+key: GH-425
+title: "The host device gets its sound back after leaving the app, or the game waits for a tap"
+task-type: bug-fix
+created: 2026-12-03

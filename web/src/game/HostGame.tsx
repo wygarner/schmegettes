@@ -320,7 +320,15 @@ export function HostGame({
         <PlayerColumn state={state} />
       </Box>
       {state.hostPlays && !state.results && (
-        <PlayerControls state={state} userId={hostUserId} send={send} compact spaceToBuzz buzzerHeight={64} />
+        <PlayerControls
+          state={state}
+          userId={hostUserId}
+          send={send}
+          compact
+          spaceToBuzz
+          buzzerHeight={64}
+          pickConfirmOpen={confirm.open}
+        />
       )}
     </>
   );

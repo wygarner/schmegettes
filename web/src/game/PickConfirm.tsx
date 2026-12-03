@@ -17,7 +17,7 @@ export function usePickConfirm(
   userId: string,
   send: (m: ClientMessage) => void,
   { bottom = false }: { bottom?: boolean } = {},
-): { ask: (clueId: string) => void; modal: ReactNode } {
+): { ask: (clueId: string) => void; modal: ReactNode; open: boolean } {
   const [clueId, setClueId] = useState<string | null>(null);
   const canPick = state.phase === "board" && state.controllingUserId === userId && !state.paused;
 
@@ -52,5 +52,6 @@ export function usePickConfirm(
       )}
     </Sheet>
   );
-  return { ask: setClueId, modal };
+  // open: a tapped pick is waiting for Pick / Cancel (a spoken pick stops listening meanwhile).
+  return { ask: setClueId, modal, open: Boolean(clue) && canPick };
 }

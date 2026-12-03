@@ -459,15 +459,18 @@ describe("the host plays Final", () => {
 });
 
 describe("the host picks by voice", () => {
-  let rec: Recognizer & { started: number };
+  let rec: Recognizer & { started: number; aborted: number };
   beforeEach(() => {
     rec = {
       started: 0,
+      aborted: 0,
       start() {
         this.started++;
       },
       stop() {},
-      abort() {},
+      abort() {
+        this.aborted++;
+      },
     };
     setRecognizerFactory(() => rec);
   });
@@ -481,6 +484,19 @@ describe("the host picks by voice", () => {
     expect(rec.started).toBe(1);
     act(() => rec.onFinal?.("opera for 200"));
     expect(send).toHaveBeenCalledWith({ type: "select_clue", clueId: "c2", via: "voice" });
+  });
+
+  test("tapping the stage board while listening stops the spoken pick", async () => {
+    const send = host({ ...onBoard, hostPlays: true, controllingUserId: "host" });
+    const buzzer = screen.getByRole("button", { name: "Buzz" });
+    fireEvent.click(buzzer);
+    expect(buzzer).toHaveAttribute("data-state", "listening");
+    fireEvent.click(screen.getByRole("button", { name: "OPERA for 200" }));
+    await screen.findByRole("button", { name: "Pick" });
+    expect(rec.aborted).toBe(1);
+    expect(buzzer).toHaveAttribute("data-state", "pick");
+    act(() => rec.onFinal?.(""));
+    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: "voice_pick_missed" }));
   });
 
   test("the column shows what it hears, and why a pick failed", () => {

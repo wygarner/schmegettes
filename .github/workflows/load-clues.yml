@@ -59,7 +59,8 @@ jobs:
           PROD_OWNER_URL: ${{ secrets.PROD_SUPABASE_DB_OWNER_URL }}
           STAGING_OWNER_URL: ${{ secrets.STAGING_SUPABASE_DB_OWNER_URL }}
           # No default: each operator supplies their own dataset (configuration-and-secrets.md).
-          CLUE_DATASET_BASE_URL: ${{ vars.CLUE_DATASET_BASE_URL }}
+          # A secret, not a variable: the repo is public and variables print in the run log.
+          CLUE_DATASET_BASE_URL: ${{ secrets.CLUE_DATASET_BASE_URL }}
         run: |
           if [ "$APP_ENV" = production ]; then DATABASE_OWNER_URL="$PROD_OWNER_URL"; else DATABASE_OWNER_URL="$STAGING_OWNER_URL"; fi
           export DATABASE_OWNER_URL
@@ -69,7 +70,7 @@ jobs:
             exit 1
           fi
           if [ -z "$CLUE_DATASET_BASE_URL" ]; then
-            echo "::error::Set the repository or environment variable CLUE_DATASET_BASE_URL to your clue dataset's season folder."
+            echo "::error::No CLUE_DATASET_BASE_URL for $APP_ENV: set it as a secret in the GitHub Environment (your clue dataset's season folder)."
             exit 1
           fi
           uv run --no-dev python -m schmegettes_worker import-clues --seasons "$SEASONS" | tee "$RUNNER_TEMP/summary.txt"

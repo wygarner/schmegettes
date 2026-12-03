@@ -43,7 +43,7 @@ For a shorter game, the host can turn off Double Schmegettes in the lobby's game
 | [`devtools/`](devtools/) | TypeScript | Internal prototype host |
 | [`api/`](api/SETUP.md) | Go | REST: profiles, rooms, game history |
 | [`game/`](game/) | Go | Realtime game server (WebSockets) |
-| [`worker/`](worker/) | Python | Jobs: clue imports, boards, appeal judging |
+| [`worker/`](worker/) | Python | Jobs: clue imports and difficulty rating (appeal judging planned) |
 | [`supabase/`](supabase/) | SQL | Migrations, row-level security, tests |
 | [`ops/grafana/`](docs/system-docs/operations/observability.md) | Terraform | Alerts, dashboard and uptime checks in Grafana Cloud |
 

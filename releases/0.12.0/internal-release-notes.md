@@ -30,4 +30,6 @@ None changed in `shared/`. The game protocol's messages are unchanged; on a Dail
 - Carried from 0.11.0: `/admin` scrolls at 844×390 for a grantor; Grafana apply reports the same formatting changes every run.
 
 ## After deploy
-- Pending.
+- **Deployed on 2026-12-02** by `deploy-prod.yml` run 46979713976 at `8f3ad60` (the merge of #416), passed, including the deployed-commit check. No migration.
+- **Production health confirmed by Wyatt** on 2026-12-03. No further evidence (dashboard view or smoke-test details) was recorded.
+- **What's new:** post from the production devtools Admin page, using `user-release-notes.md`. Wyatt's step.

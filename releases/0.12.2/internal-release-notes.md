@@ -12,7 +12,7 @@
   4. Never: the overlay is gone, the game is running, and the TV is silent.
   5. The overlay never shows when sound is actually fine, and a tap always clears it, possibly after a second tap (review finding 1, below).
   6. Desktop Chrome and Safari: switching tabs and coming back never shows the overlay.
-  Result: pending.
+  Result: **not reported before merge.** Wyatt approved the merge on 2026-12-03 without reporting these checks. Run them on production after deploy; if checks 4 or 5 fail, fix forward (see review finding 1 below).
 - **Release PR CI:** green on #427 (run 47198879431) after one rerun. The first attempt failed in `src/pages/Home.test.tsx` ("a device without host access enters its host code before the name": `Your name` not found within the 1 s `waitFor`). That's a timing flake unrelated to this release: the branch differs from `develop` only in `releases/`, and the same code passed on #426 and on the rerun.
 - **Production values to set first:** none. No new secrets or variables.
 - **No games in progress** when approving the `production` environment: the web deploy reloads hosts' pages on their next navigation, and the game server is redeployed with the same code.

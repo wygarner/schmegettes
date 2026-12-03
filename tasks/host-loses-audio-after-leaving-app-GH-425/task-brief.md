@@ -152,3 +152,7 @@ No server logs change. The browser telemetry is in Subtask 3. Per `logging-conve
 
 - `docs/product-docs/features/sound-effects/feature-brief.md` (Subtask 5)
 - The header comment in `web/src/lib/hostSound.ts` describes the new rule (verified output, recreate on a frozen clock).
+
+## Branch
+
+`bug-fix/GH-425-host-loses-audio-after-leaving-app`, from and into `develop`

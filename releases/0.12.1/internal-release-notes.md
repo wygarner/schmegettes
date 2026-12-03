@@ -12,7 +12,7 @@
   4. Press, then press again before 3 s: listening stops, nothing picked, the TV says nothing.
   5. Press, then tap a clue: listening stops, the Pick/Cancel sheet opens, the TV says nothing.
   6. Answers (after a buzz) still end about 1.5 s after the last word.
-  Result: pending.
+  Result: **passed**, reported by Wyatt on 2026-12-03 (devices and per-step details not recorded).
 - **Release PR CI:** green on #422 (run 47148192106).
 - **Production values to set first:** none. No new secrets or variables.
 - **No games in progress** when approving the `production` environment: the deploy restarts the game server.
@@ -31,7 +31,6 @@ None.
 - The 3 s counts from the press, not from when the microphone opens. On iPhone the dictation chime uses part of it; if picks get cut off, that's the thing to change (a product decision).
 
 ## Not verified before release
-- GH-419 with real speech, until the human checks above are recorded.
 - Still open from 0.12.0: GH-405 on a real stack; GH-399 on a real iPhone; narrator timing and the buzz-in sound on a Daily Double with a real iPhone host. From 0.11.0: GH-385 on staging; 256 MB on Fly under load. From 0.10.0: iPhone Safari sign-in and autofill while joining. From 0.9.0: each narrator voice by ear. From 0.8.0: iPhone host sound recovery, the Android keyboard on the Fold 8, a pause mid-answer.
 
 ## Known issues

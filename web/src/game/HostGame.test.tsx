@@ -221,6 +221,33 @@ function host(s: RoomState, send = vi.fn()) {
   return send;
 }
 
+test('a missed spoken pick: the TV says "Come again?" once per miss, and only on the board', async () => {
+  const view = (s: RoomState) => (
+    <MantineProvider>
+      <MemoryRouter>
+        <HostGame state={s} send={vi.fn()} hostUserId="host" />
+      </MemoryRouter>
+    </MantineProvider>
+  );
+  const said = () => spoken.filter((l) => l.text === "Come again?").length;
+  const { rerender } = render(view(onBoard));
+  expect(said()).toBe(0);
+
+  rerender(view({ ...onBoard, pickMissed: { seq: 5, userId: "a" } }));
+  await waitFor(() => expect(said()).toBe(1));
+  rerender(view({ ...onBoard, pickMissed: { seq: 5, userId: "a" }, scores: { a: 0, host: 0 } }));
+  rerender(view({ ...onBoard, pickMissed: { seq: 8, userId: "a" } }));
+  await waitFor(() => expect(said()).toBe(2));
+  cleanup();
+
+  // Paused, or not on the board: nothing.
+  render(view({ ...onBoard, paused: true, pickMissed: { seq: 9, userId: "a" } }));
+  cleanup();
+  render(view({ ...onBoard, phase: "clue_reading", activeClue: clue, pickMissed: { seq: 10, userId: "a" } }));
+  await act(async () => {});
+  expect(said()).toBe(2);
+});
+
 test("the TV board can't be tapped when it isn't the host's pick", () => {
   host({ ...onBoard, hostPlays: false });
   expect(screen.getByRole("button", { name: "OPERA for 200" })).toBeDisabled();

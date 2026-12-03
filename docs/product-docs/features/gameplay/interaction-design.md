@@ -22,6 +22,7 @@ Phase names are the contract in `shared/schemas/domain.schema.json`: `board`, `c
 | Early-buzz lockout | 250 ms |
 | Buzz window (and each reopen) | 9 s |
 | Answer | From when the microphone is listening: up to 6 s to begin, then up to 6 s to finish, ending after 1.5 s of quiet |
+| Spoken pick | Ends 3 s after the last new words, or 3 s after the press if nothing is said |
 | Correct response on screen | Sound (under 1 s), the narrator's line, then 1 s. At most 6 s from the clue's end if the host device never reports the line's end |
 | "Double Schmegettes!" interstitial | 3 s |
 
@@ -123,7 +124,7 @@ Phones and the host device use the same `Buzzer` component: an oblong red dome t
 | `answering`: I won the buzz | Green, glowing | Answer now | Nothing |
 | `locked`: I already tried this clue | Grey, faded, disabled | You've answered this one | Nothing |
 | `pick`: `board`, I have control | Bright red, breathing slowly | Press and say your pick | Starts listening for a spoken pick. Nothing is sent until a pick is heard |
-| `listening`: listening for my pick | Green, glowing | Listening for your pick | Stops listening; nothing is picked |
+| `listening`: listening for my pick (ends on its own 3 s after the last new words, or 3 s after the press if nothing is said) | Green, glowing | Listening for your pick | Stops listening; nothing is picked |
 
 With no words on the button, the phone's screen above it says what the color means: "Listen… Buzz when it lights up. Too early locks you out for a moment." while the clue is read, "Say your answer" after a won buzz, "You've answered this one" once locked, and "Tap a clue, or press and say it" under the buzzer when I'm picking.
 
@@ -161,7 +162,8 @@ The phone never shows clue text or the correct response.
 ```
 
 - A tap on a board cell opens the confirmation: a sheet that slides up from the bottom on a phone, a centered sheet on the host device. **Pick** (gold) sends the pick, **Cancel** or a tap outside closes it.
-- A spoken pick ("Volcanoes for 400") goes straight through, with no modal.
+- A spoken pick ("Volcanoes for 400") goes straight through, with no modal, 3 s after the last new words.
+- A spoken pick that picks nothing shows why on the phone ("Didn't hear anything.", "Didn't catch the category.", "Didn't catch the amount.", "That one's already been played."), and the TV says **"Come again?"**, at most once every 3 s.
 - The modal closes on its own if the phase leaves `board` or the player loses control while it's open.
 
 ### Host device when the host plays
@@ -212,8 +214,10 @@ The same states as the phone, in the player column, minus what the stage already
 | Controller taps a clue that's already done | Ignored; the cell is disabled |
 | Controller says just a category with several clues left in it | Ask (default spoken clue value): "Didn't catch the amount.", nothing is picked, and the buzzer goes back to `pick`. Lowest: the lowest value left in that category is picked |
 | Controller says a clue that's already done, or one that isn't on the board | "That one's already been played." / "Didn't catch the category." Nothing is picked; the buzzer goes back to `pick`: press it to try again, or tap |
-| Controller presses the buzzer while it's listening | Listening stops; nothing is picked |
-| Control passes or the phase changes while listening | Listening stops; nothing is picked |
+| Controller presses the buzzer and says nothing | After 3 s: "Didn't hear anything.", the buzzer goes back to `pick`, and the TV says "Come again?" |
+| Any spoken pick that picks nothing | The phone says why and the TV says "Come again?" (at most once every 3 s; never while paused, and not after a resume) |
+| Controller presses the buzzer while it's listening | Listening stops; nothing is picked; no "Come again?" |
+| Control passes or the phase changes while listening, or the controller taps a clue | Listening stops; nothing is picked by voice; no "Come again?" |
 | Controller confirms a tap and says a clue at the same moment | The first pick the server receives wins; the other is ignored |
 | Someone taps the TV board without control (host not playing, or not their turn) | Nothing happens. No pick is sent |
 | A non-controller sends a pick anyway | The server rejects it (`not_in_control`) |

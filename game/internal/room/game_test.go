@@ -312,6 +312,97 @@ func TestVoicePickMissFloodGuard(t *testing.T) {
 	}
 }
 
+// pickMissedCount sends one miss from c, then counts the pick_missed messages the host device
+// received before the pong that follows it.
+func pickMissedCount(t *testing.T, c, host *conn, problem string) (int, gameMessage) {
+	t.Helper()
+	c.send(map[string]any{"type": "voice_pick_missed", "problem": problem, "heard": "x"})
+	c.settle()
+	host.send(map[string]any{"type": "ping"})
+	var got gameMessage
+	n := 0
+	for {
+		data := <-host.client.Out
+		var m gameMessage
+		_ = json.Unmarshal(data, &m)
+		if m.Seq != nil {
+			host.seq = *m.Seq
+		}
+		switch m.Type {
+		case "pick_missed":
+			n++
+			got = m
+		case "pong":
+			return n, got
+		}
+	}
+}
+
+func TestPickMissedTellsTheRoom(t *testing.T) {
+	f, host, a, b := startedGame(t)
+	pickerID := controller(f)
+	picker, other := a, b
+	if pickerID == bob {
+		picker, other = b, a
+	}
+
+	n, m := pickMissedCount(t, picker, host, "nothing-heard")
+	if n != 1 || m.UserID != pickerID {
+		t.Fatalf("pick_missed %d %+v, want 1 from %s", n, m, pickerID)
+	}
+	if m, _ := other.raw("pick_missed"); m.UserID != pickerID {
+		t.Errorf("phone got pick_missed from %q", m.UserID)
+	}
+
+	// Not in control: nothing.
+	if n, _ := pickMissedCount(t, other, host, "no-category"); n != 0 {
+		t.Errorf("non-controller: %d pick_missed", n)
+	}
+
+	// Within 3 s of the last one: nothing; at 3 s: again.
+	f.clock.advance(2 * time.Second)
+	if n, _ := pickMissedCount(t, picker, host, "taken"); n != 0 {
+		t.Errorf("after 2 s: %d pick_missed", n)
+	}
+	f.clock.advance(time.Second)
+	if n, _ := pickMissedCount(t, picker, host, "no-value"); n != 1 {
+		t.Errorf("after 3 s: %d pick_missed", n)
+	}
+}
+
+func TestPickMissedOutlastsTheLogLimit(t *testing.T) {
+	f, host, a, b := startedGame(t)
+	picker := map[string]*conn{alice: a, bob: b}[controller(f)]
+	for range 20 { // one a second: every miss logged, every third announced
+		pickMissedCount(t, picker, host, "ambiguous")
+		f.clock.advance(time.Second)
+	}
+	f.clock.advance(3 * time.Second)
+	if n, _ := pickMissedCount(t, picker, host, "ambiguous"); n != 1 {
+		t.Errorf("after the log limit: %d pick_missed", n)
+	}
+}
+
+func TestPickMissedNotWhilePaused(t *testing.T) {
+	f, host, a, b := startedGame(t)
+	picker := map[string]*conn{alice: a, bob: b}[controller(f)]
+	host.send(map[string]any{"type": "host_sound", "on": false})
+	host.until("game_paused")
+	if n, _ := pickMissedCount(t, picker, host, "nothing-heard"); n != 0 {
+		t.Errorf("paused: %d pick_missed", n)
+	}
+}
+
+func TestPickMissedNotOffTheBoard(t *testing.T) {
+	f, host, a, b := startedGame(t)
+	picker := map[string]*conn{alice: a, bob: b}[controller(f)]
+	picker.send(map[string]any{"type": "select_clue", "clueId": "clue-s"})
+	host.until("phase_changed")
+	if n, _ := pickMissedCount(t, picker, host, "nothing-heard"); n != 0 {
+		t.Errorf("off the board: %d pick_missed", n)
+	}
+}
+
 func TestInvalidVoicePickMissGetsInvalidMessage(t *testing.T) {
 	_, _, a, _ := startedGame(t)
 	a.send(map[string]any{"type": "voice_pick_missed", "problem": "other", "heard": "x"})

@@ -191,6 +191,7 @@ type Room struct {
 	stopTimer       func() bool
 	timerGen        int
 	voicePickMisses map[string]voicePickLimit
+	pickMissedSent  voicePickLimit // the last pick_missed: its game and time (count unused)
 
 	stuckReported string // phase and deadline the watchdog last reported, so once per entry
 	buzzWonAt     time.Time

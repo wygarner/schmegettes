@@ -8,6 +8,7 @@ import { prepareVoice } from "../lib/piper/engine";
 import { inFinal, isCorrect, nameOf, type RoomState } from "../lib/room";
 import { playBuzzIn, playCorrect, playDailyDouble, playDoubleRound, playTimesUp, stopEffects } from "../lib/sfx";
 import {
+  COME_AGAIN,
   correctResponseAnnouncement,
   DAILY_DOUBLE_INTRO,
   dailyDoubleAnnouncement,
@@ -60,6 +61,10 @@ function clueReadingText(state: RoomState): string | null {
  * the narrator starts the clue when the reveal ends (it has been preparing it meanwhile).
  */
 function currentSpeech(state: RoomState, revealing: boolean): Speech | null {
+  // A spoken pick that picked nothing: once per miss (its seq), only while the board is up.
+  if (state.phase === "board" && state.pickMissed && !revealing) {
+    return { key: `again:${state.pickMissed.seq}`, text: COME_AGAIN, clueId: "", reportDone: false };
+  }
   const clue = state.activeClue;
   if (!clue) return null;
   // The correct-response screen (after a clue, or after Final): read the response once, then

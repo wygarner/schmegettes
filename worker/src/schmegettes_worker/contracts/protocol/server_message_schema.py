@@ -233,6 +233,16 @@ class GameOver(BaseModel):
     )
 
 
+class PickMissed(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    type: Literal['pick_missed']
+    roomId: domain_schema.Uuid
+    seq: conint(ge=0)
+    userId: domain_schema.Uuid
+
+
 class TimerTick(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -501,6 +511,7 @@ class ServerMessage(
             RoundStarted,
             GameOver,
             GamePaused,
+            PickMissed,
             TimerTick,
             Error,
             Pong,
@@ -523,6 +534,7 @@ class ServerMessage(
         RoundStarted,
         GameOver,
         GamePaused,
+        PickMissed,
         TimerTick,
         Error,
         Pong,

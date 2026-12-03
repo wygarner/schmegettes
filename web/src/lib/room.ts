@@ -117,6 +117,9 @@ export interface RoomState {
   finishedAt?: number;
   /** Back in the lobby after a finished game. */
   rematch?: boolean;
+  /** The latest spoken pick that picked nothing (pick_missed), for the TV's "Come again?".
+   * Live only: any phase change, pause, resume, or snapshot drops it, so it's never said late. */
+  pickMissed?: { seq: number; userId: string };
   /** This player opened the game on another device; this page stopped. */
   replaced?: boolean;
   /** A resume lobby: the game being resumed and its contestants (rejoin-games). */
@@ -236,6 +239,7 @@ export function reduceRoom(state: RoomState, event: RoomEvent): RoomState {
         review: event.overrideReview ? { open: true, userIds: [] } : undefined,
         connection: "open",
         phase: event.phase,
+        pickMissed: undefined,
         players: event.players,
         hostDisplayName: event.hostDisplayName ?? state.hostDisplayName,
         hostPlays: event.hostPlays ?? state.hostPlays,
@@ -276,6 +280,7 @@ export function reduceRoom(state: RoomState, event: RoomEvent): RoomState {
       const next: RoomState = {
         ...state,
         phase: event.phase,
+        pickMissed: undefined,
         deadlineAt: event.deadlineAt,
         answeringUserId: event.answeringUserId,
         answerStage: event.answerStage,
@@ -419,6 +424,7 @@ export function reduceRoom(state: RoomState, event: RoomEvent): RoomState {
         clueEnd: undefined,
         lastVerdict: undefined,
         roundIntro: event.round,
+        pickMissed: undefined,
       };
     case "game_over":
       return {
@@ -429,6 +435,7 @@ export function reduceRoom(state: RoomState, event: RoomEvent): RoomState {
         finalSkipped: event.finalSkipped ?? false,
         startedAt: event.startedAt,
         finishedAt: event.finishedAt,
+        pickMissed: undefined,
         ...clueReset(),
       };
     case "game_paused":
@@ -437,7 +444,10 @@ export function reduceRoom(state: RoomState, event: RoomEvent): RoomState {
         paused: event.paused,
         pauseReason: event.paused ? event.reason : undefined,
         deadlineAt: event.paused ? undefined : state.deadlineAt,
+        pickMissed: undefined,
       };
+    case "pick_missed":
+      return { ...state, pickMissed: { seq: event.seq, userId: event.userId } };
     case "room_closed":
     case "left":
       return { ...state, connection: "closed" };

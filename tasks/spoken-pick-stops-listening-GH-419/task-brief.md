@@ -133,3 +133,6 @@ No E2E change: E2E mode skips narration and the recognizer.
   - Edge-case table: cancel, tap, or loss of control means no "Come again?"; not said while paused or after a resume.
 - `docs/product-docs/features/gameplay/feature-brief.md`: spoken picks: 3 s of quiet ends listening; "Come again?" on a miss.
 - `docs/system-docs/architecture/realtime-game-server.md`: next to `voice_pick_missed`, document `pick_missed` (who triggers it, the 3 s room limit, live only, independent of the log limit).
+
+## Branch
+`bug-fix/GH-419-spoken-pick-stops-listening`, from and into `develop`

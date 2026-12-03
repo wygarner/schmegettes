@@ -162,7 +162,7 @@ The phone never shows clue text or the correct response.
 ```
 
 - A tap on a board cell opens the confirmation: a sheet that slides up from the bottom on a phone, a centered sheet on the host device. **Pick** (gold) sends the pick, **Cancel** or a tap outside closes it.
-- A spoken pick ("Volcanoes for 400") goes straight through, with no modal, 3 s after the last new words.
+- A spoken pick ("Volcanoes for 400") goes straight through, with no modal, 1 s after the last new words.
 - A spoken pick that picks nothing shows why on the phone ("Didn't hear anything.", "Didn't catch the category.", "Didn't catch the amount.", "That one's already been played."), and the TV says **"Come again?"**, at most once every 3 s.
 - The modal closes on its own if the phase leaves `board` or the player loses control while it's open.
 

@@ -49,6 +49,7 @@ function press() {
 
 test("nothing said: listening ends after the quiet, as a miss", () => {
   const { result, stop, wait, final, misses } = press();
+  expect(PICK_QUIET_MS).toBe(1000);
   expect(result.current.listening).toBe(true);
   wait(PICK_QUIET_MS - 1);
   expect(stop).not.toHaveBeenCalled();
@@ -63,9 +64,9 @@ test("nothing said: listening ends after the quiet, as a miss", () => {
 
 test("new words keep it listening; the pick goes through after the quiet", () => {
   const { stop, say, wait, final, picked, misses } = press();
-  wait(1000);
+  wait(PICK_QUIET_MS / 2);
   say("science");
-  wait(2000);
+  wait(PICK_QUIET_MS / 2);
   say("science for 400");
   wait(PICK_QUIET_MS - 1);
   expect(stop).not.toHaveBeenCalled();
@@ -80,9 +81,9 @@ test("new words keep it listening; the pick goes through after the quiet", () =>
 test("the same words sent again aren't new", () => {
   const { stop, say, wait } = press();
   say("science for 400");
-  wait(2000);
+  wait(PICK_QUIET_MS - 1);
   say("science for 400");
-  wait(PICK_QUIET_MS - 2000);
+  wait(1);
   expect(stop).toHaveBeenCalledTimes(1);
 });
 

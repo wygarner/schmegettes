@@ -54,11 +54,13 @@ Email and password accounts work locally with no setup: confirmation is off and 
 
 ### Real clues (optional)
 
-The seed has only "SAMPLE" categories. To play with real clues, load a few seasons into local Supabase (about 1 s per season; safe to run again):
+The seed has only "SAMPLE" categories. To play with real clues, set `CLUE_DATASET_BASE_URL` in `worker/.env` to your dataset's https folder (`season1.tsv` … `season40.tsv`; the repo ships none, see the [clue catalog](../../product-docs/features/clue-catalog/feature-brief.md#source)), then load a few seasons into local Supabase (about 1 s per season; safe to run again):
 
 ```bash
 mise run clues:import -- --seasons 1-3     # all 40 seasons: about 160 MB, 40 s
 ```
+
+Loaded categories play as Medium until rated. `mise run clues:rate -- --limit 500` rates them with Claude; it needs `ANTHROPIC_API_KEY` in `worker/.env` and is billed to that key, so skip it unless you're working on difficulty.
 
 ## 5. Run
 

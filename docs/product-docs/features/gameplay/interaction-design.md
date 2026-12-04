@@ -22,7 +22,7 @@ Phase names are the contract in `shared/schemas/domain.schema.json`: `board`, `c
 | Early-buzz lockout | 250 ms |
 | Buzz window (and each reopen) | 9 s |
 | Answer | From when the microphone is listening: up to 6 s to begin, then up to 6 s to finish, ending after 1.5 s of quiet |
-| Spoken pick | Ends 3 s after the last new words, or 3 s after the press if nothing is said |
+| Spoken pick | Ends as soon as a category and value match an open clue; otherwise 1 s after the last new words, or 1 s after the press if nothing is said |
 | Correct response on screen | Sound (under 1 s), the narrator's line, then 1 s. At most 6 s from the clue's end if the host device never reports the line's end |
 | "Double Schmegettes!" interstitial | 3 s |
 
@@ -124,7 +124,7 @@ Phones and the host device use the same `Buzzer` component: an oblong red dome t
 | `answering`: I won the buzz | Green, glowing | Answer now | Nothing |
 | `locked`: I already tried this clue | Grey, faded, disabled | You've answered this one | Nothing |
 | `pick`: `board`, I have control | Bright red, breathing slowly | Press and say your pick | Starts listening for a spoken pick. Nothing is sent until a pick is heard |
-| `listening`: listening for my pick (ends on its own 3 s after the last new words, or 3 s after the press if nothing is said) | Green, glowing | Listening for your pick | Stops listening; nothing is picked |
+| `listening`: listening for my pick (ends as soon as a category and value match, or on its own 1 s after the last new words, or 1 s after the press if nothing is said) | Green, glowing | Listening for your pick | Stops listening; nothing is picked |
 
 With no words on the button, the phone's screen above it says what the color means: "Listen… Buzz when it lights up. Too early locks you out for a moment." while the clue is read, "Say your answer" after a won buzz, "You've answered this one" once locked, and "Tap a clue, or press and say it" under the buzzer when I'm picking.
 
@@ -162,7 +162,7 @@ The phone never shows clue text or the correct response.
 ```
 
 - A tap on a board cell opens the confirmation: a sheet that slides up from the bottom on a phone, a centered sheet on the host device. **Pick** (gold) sends the pick, **Cancel** or a tap outside closes it.
-- A spoken pick ("Volcanoes for 400") goes straight through, with no modal, 1 s after the last new words.
+- A spoken pick ("Volcanoes for 400") goes straight through, with no modal, as soon as the category and value are heard. A category alone (with Lowest on) waits 1 s after the last new words, so the player can still add a value.
 - A spoken pick that picks nothing shows why on the phone ("Didn't hear anything.", "Didn't catch the category.", "Didn't catch the amount.", "That one's already been played."), and the TV says **"Come again?"**, at most once every 3 s.
 - The modal closes on its own if the phase leaves `board` or the player loses control while it's open.
 

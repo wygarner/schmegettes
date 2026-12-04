@@ -62,27 +62,54 @@ test("nothing said: listening ends after the quiet, as a miss", () => {
   expect(misses).toEqual([expect.objectContaining({ problem: "nothing-heard" })]);
 });
 
-test("new words keep it listening; the pick goes through after the quiet", () => {
-  const { stop, say, wait, final, picked, misses } = press();
+test("a category and an amount pick at once: listening stops without waiting out the quiet", () => {
+  const { result, stop, abort, say, wait, final, picked, misses } = press();
   wait(PICK_QUIET_MS / 2);
   say("science");
+  expect(picked).toEqual([]);
   wait(PICK_QUIET_MS / 2);
   say("science for 400");
+  expect(picked).toEqual(["science-400"]);
+  expect(abort).toHaveBeenCalledTimes(1);
+  expect(result.current.listening).toBe(false);
+
+  // Late results from the recognizer change nothing.
+  say("science for 400 please");
+  final("science for 400 please");
+  wait(PICK_QUIET_MS * 2);
+  expect(stop).not.toHaveBeenCalled();
+  expect(picked).toEqual(["science-400"]);
+  expect(misses).toEqual([]);
+});
+
+test("a category alone keeps listening; the quiet still ends it", () => {
+  const { stop, say, wait, final, picked, misses } = press();
+  say("science");
   wait(PICK_QUIET_MS - 1);
   expect(stop).not.toHaveBeenCalled();
   wait(1);
   expect(stop).toHaveBeenCalledTimes(1);
 
-  final("science for 400");
-  expect(picked).toEqual(["science-400"]);
-  expect(misses).toEqual([]);
+  final("science");
+  expect(picked).toEqual([]);
+  expect(misses).toEqual([expect.objectContaining({ problem: "no-value" })]);
+});
+
+test("an amount with no open clue to match keeps listening", () => {
+  const { stop, say, wait, picked } = press();
+  say("science for 800");
+  wait(PICK_QUIET_MS - 1);
+  expect(stop).not.toHaveBeenCalled();
+  expect(picked).toEqual([]);
+  wait(1);
+  expect(stop).toHaveBeenCalledTimes(1);
 });
 
 test("the same words sent again aren't new", () => {
   const { stop, say, wait } = press();
-  say("science for 400");
+  say("science for");
   wait(PICK_QUIET_MS - 1);
-  say("science for 400");
+  say("science for");
   wait(1);
   expect(stop).toHaveBeenCalledTimes(1);
 });

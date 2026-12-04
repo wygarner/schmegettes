@@ -1,6 +1,6 @@
 import type { ClientMessage } from "@schmegettes/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { matchPickAny } from "../lib/pickByVoice";
+import { matchPick, matchPickAny, spokenValue } from "../lib/pickByVoice";
 import type { BoardClue } from "../lib/room";
 import { createRecognizer, type Recognizer, recognitionSupported } from "../lib/speech";
 import { PICK_QUIET_MS } from "./timing";
@@ -11,6 +11,14 @@ const PROBLEMS = {
   "no-value": "Didn't catch the amount.",
   taken: "That one's already been played.",
 } as const;
+
+/** The clue a category and an amount pick, both heard; null until both are. A category alone
+ * never ends listening early, even with Quick picks: the player may still be saying the amount. */
+export function fullPick(text: string, board: BoardClue[]): string | null {
+  if (spokenValue(text, [...new Set(board.map((clue) => clue.value))]) === null) return null;
+  const pick = matchPick(text, board);
+  return "clueId" in pick ? pick.clueId : null;
+}
 
 export type VoicePickMiss = Omit<Extract<ClientMessage, { type: "voice_pick_missed" }>, "type">;
 
@@ -46,8 +54,9 @@ export interface VoicePick {
 /**
  * A spoken pick: the player in control presses their buzzer and says "Science for 400", and
  * the matching clue is picked with no confirmation. There is no separate microphone button
- * (docs/product-docs/features/gameplay/interaction-design.md). Listening ends PICK_QUIET_MS
- * after the last new words, or after the press if nothing is said; the recognizer keeps
+ * (docs/product-docs/features/gameplay/interaction-design.md). Listening ends as soon as a
+ * category and an amount match an open clue, which is picked then; otherwise PICK_QUIET_MS
+ * after the last new words, or after the press if nothing is said. The recognizer keeps
  * listening through pauses until it's stopped.
  */
 export function useVoicePick(
@@ -102,12 +111,22 @@ export function useVoicePick(
     };
     let last = "";
     rec.onInterim = (text) => {
+      if (recRef.current !== rec) return; // cancelled or already picked
       setHeard(text);
       // Only new words keep it listening; a result the browser sends again doesn't.
-      if (text !== last) {
-        last = text;
-        quiet();
+      if (text === last) return;
+      last = text;
+      const clueId = fullPick(text, latest.current.board);
+      if (clueId) {
+        // Heard enough: stop now and pick, without waiting out the quiet.
+        clearTimeout(quietRef.current);
+        recRef.current = null;
+        rec.abort();
+        setListening(false);
+        latest.current.onPick(clueId);
+        return;
       }
+      quiet();
     };
     rec.onFinal = (text, alternatives = []) => {
       if (recRef.current !== rec) return; // cancelled

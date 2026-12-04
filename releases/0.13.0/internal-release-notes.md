@@ -12,7 +12,7 @@
   3. Say only a category with Lowest off. "Didn't catch the amount." shows about 1 s after you stop.
   4. Say nothing. "Didn't hear anything." shows about 1 s after the press.
   5. Host device: the same with the space bar or the host's buzzer.
-  Result: pending.
+  Result: **not reported before merge.** Wyatt approved the merge on 2026-12-04 without reporting these checks. Run them on production after deploy; if an early pick goes wrong, fix forward.
 - **Production values to set first:** none. No new secrets or variables are needed by the services. `CLUE_DATASET_BASE_URL` is now read as a GitHub Environment **secret** by Load Clues. It is not set, which is intentional (see 2026-12-01), and nothing in this release runs Load Clues.
 - **No games in progress** when approving the `production` environment: the web deploy reloads players' pages on their next navigation.
 

@@ -1,7 +1,7 @@
 ---
 version: 0.12.2
-released: false
-release-date:
+released: true
+release-date: 2026-12-03
 ---
 
 # 0.12.2

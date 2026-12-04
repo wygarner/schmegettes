@@ -17,8 +17,8 @@ export const ANSWER_GRACE_MS = 1500;
 /** Listening ends this long after the last new words, once the player has begun. */
 export const ANSWER_QUIET_MS = 1500;
 /** A spoken pick ends this long after the last new words, or after the press if nothing is
- * said (tasks GH-419). Longer than ANSWER_QUIET_MS: a pick has no clock pushing the player. */
-export const PICK_QUIET_MS = 3000;
+ * said (tasks GH-419). */
+export const PICK_QUIET_MS = 1000;
 
 /** The answering countdown's full length for a stage: the server's deadline for it. */
 export function answerStageMs(stage: "begin" | "finish" | undefined): number {

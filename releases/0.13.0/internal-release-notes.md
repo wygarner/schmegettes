@@ -3,7 +3,8 @@
 ## Before merging
 - **CI:** green on #430 (implementation), #429 and #428 (docs). #430 was an ad-hoc change with no task issue.
 - **Staging rehearsal:** Deploy Staging ran on `develop` at `24ed1a7` (run 47269606146, passed, including the deployed-commit check). No migration in this release.
-- **End-to-end on staging:** run 47270819434 at `24ed1a7`. Result: pending.
+- **End-to-end on staging:** passed at `24ed1a7` (run 47270819434). The suite picks by tapping, so it doesn't exercise spoken picks.
+- **Release PR CI:** green on #431 (run 47270899525).
 - **Agent QA on staging:** not run. The session preparing the release has no QA account credentials, and a headless browser has no microphone, so it can't exercise spoken picks. Unit tests cover an immediate pick on a match, a category alone waiting for the quiet, an amount with no open clue waiting for the quiet, and late recognizer results being ignored (`VoicePick.test.ts`).
 - **Human checks on staging (spoken picks on a real phone are on the human checklist).** With control on a phone:
   1. Press the buzzer and say "Science for 400" (a real category and value on the board). The pick goes through with no pause after the last word.

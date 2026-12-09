@@ -64,7 +64,7 @@
         "@diffusionstudio/piper-wasm": "1.0.0",
         "@fontsource/inter": "5.3.0",
         "@fontsource/oswald": "5.3.0",
-        "@grafana/faro-web-sdk": "2.15.0",
+        "@grafana/faro-web-sdk": "2.16.0",
         "@mantine/core": "9.8.3",
         "@mantine/hooks": "9.8.3",
         "@schmegettes/shared": "workspace:*",
@@ -170,9 +170,9 @@
 
     "@fontsource/oswald": ["@fontsource/oswald@5.3.0", "", {}, "sha512-16r2aHActe0pH+9FLdk/74/YxXM7HpGak05kAzx3RvSToiJwGvyhv6GvckPz+YuZmvL1nxWbEop2jAXRcXYPRg=="],
 
-    "@grafana/faro-core": ["@grafana/faro-core@2.15.0", "", { "dependencies": { "@opentelemetry/api": "^1.9.0", "@opentelemetry/otlp-transformer": "^0.223.0" } }, "sha512-kya8i2FHCKT7oVoh42KY5zUYZmeyPpmAJ5dfAwbv0YYzgakTytPkXD+zYCx17A8LHysQZzl5mz81zsgtDjufUw=="],
+    "@grafana/faro-core": ["@grafana/faro-core@2.16.0", "", { "dependencies": { "@opentelemetry/api": "^1.9.0", "@opentelemetry/otlp-transformer": "^0.223.0" } }, "sha512-uXYi+R3sgO1pwy738Pi7rLBs8cDUw9NNvUKd5vF5E5KpqcBe3gXxdacbElYD7un6ufOJx8wE0Dn9pRC9Byp66g=="],
 
-    "@grafana/faro-web-sdk": ["@grafana/faro-web-sdk@2.15.0", "", { "dependencies": { "@grafana/faro-core": "^2.15.0", "ua-parser-js": "1.0.41", "web-vitals": "^6.0.0" } }, "sha512-d9xMaHUCoqZ2rwFd6emFxmz7Vdw1fJPhdbEoz4pke2m2eGG8dd6acqQBCA+rPAtVfOI39/GlwGXNR1fhgE1+6w=="],
+    "@grafana/faro-web-sdk": ["@grafana/faro-web-sdk@2.16.0", "", { "dependencies": { "@grafana/faro-core": "^2.16.0", "ua-parser-js": "1.0.41", "web-vitals": "^6.0.0" } }, "sha512-j97AqmFqDIcs8su4Jxuh/+TfJ2/HNRw9YDxAGUzHbapcjPSwpfwCUW28oagdOtu5gJxpAMv6MKiWhKYFvSQDkw=="],
 
     "@jridgewell/resolve-uri": ["@jridgewell/resolve-uri@3.1.2", "", {}, "sha512-bRISgCIjP20/tbWSPWMEi54QVPRZExkuD9lJL+UIxUKtwVJA8wW1Trb1jMs1RFXo1CBTNZ/5hpC9QvmKWdopKw=="],
 

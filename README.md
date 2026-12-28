@@ -47,7 +47,7 @@ For a shorter game, the host can turn off Double Schmegettes in the lobby's game
 | [`supabase/`](supabase/) | SQL | Migrations, row-level security, tests |
 | [`ops/grafana/`](docs/system-docs/operations/observability.md) | Terraform | Alerts, dashboard and uptime checks in Grafana Cloud |
 
-Start with [docs/system-docs/engineering/stack.md](docs/system-docs/engineering/stack.md) and [developer-setup.md](docs/system-docs/engineering/developer-setup.md).
+Start with [developer-setup.md](docs/system-docs/engineering/developer-setup.md).
 
 ```bash
 mise install && mise run setup
